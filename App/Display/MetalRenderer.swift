@@ -24,6 +24,9 @@ final class MetalRenderer {
     private let nearestSampler: any MTLSamplerState
     private let linearSampler: any MTLSamplerState
     private let log = Logger(subsystem: "com.pawelwiecaszek.spiceclient", category: "render")
+    var measurements: GraphicsMeasurements?
+    private let presentationTiming = GraphicsPresentationTiming()
+    private var previousSubmission: GraphicsMeasurements.Mark?
 
     private(set) var surfaceTexture: (any MTLTexture)?
     private(set) var surfaceSize: (width: Int, height: Int) = (0, 0)
@@ -55,12 +58,13 @@ final class MetalRenderer {
 
     enum RendererError: Error { case noDevice, pipeline(String) }
 
-    init() throws {
+    init(measurements: GraphicsMeasurements? = nil) throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             throw RendererError.noDevice
         }
         self.device = device
         self.queue = queue
+        self.measurements = measurements
         queue.label = "SPICE presentation queue"
 
         guard let library = device.makeDefaultLibrary() else { throw RendererError.pipeline("no default library") }
@@ -139,6 +143,7 @@ final class MetalRenderer {
         }
         surfaceTexture = renderer.surfaceTexture
         surfaceSize = renderer.surfaceSize
+        measurements = renderer.measurements
         needsDisplay = true
     }
 
@@ -147,10 +152,16 @@ final class MetalRenderer {
         let rect = update.rect
         guard rect.left >= 0, rect.top >= 0, Int(rect.right) <= texture.width, Int(rect.bottom) <= texture.height,
               update.pixels.count == rect.width * rect.height else { return }
+        let measurements = measurements
+        measurements?.record(.handoff, since: update.measurement)
         update.pixels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
+            let mark = measurements?.begin()
             texture.replace(region: MTLRegionMake2D(Int(rect.left), Int(rect.top), rect.width, rect.height),
                             mipmapLevel: 0, withBytes: base, bytesPerRow: rect.width * 4)
+            measurements?.record(.textureUpload, since: mark)
+            measurements?.increment(.uploadCount, using: mark)
+            measurements?.increment(.uploadBytes, by: UInt64(bytes.count), using: mark)
         }
         needsDisplay = true
     }
@@ -203,9 +214,26 @@ final class MetalRenderer {
 
     func draw(in layer: CAMetalLayer) {
         guard needsDisplay else { return }
+        let measurements = measurements
+        let mark = measurements?.begin()
+        measurements?.increment(.drawAttempts, using: mark)
         let size = layer.drawableSize
-        guard size.width > 0, size.height > 0, let drawable = layer.nextDrawable(),
-              let commandBuffer = queue.makeCommandBuffer() else { return }
+        guard size.width > 0, size.height > 0 else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
+        let drawableMark = measurements?.begin()
+        let drawable = layer.nextDrawable()
+        measurements?.record(.drawableWait, since: drawableMark)
+        guard let drawable else {
+            measurements?.increment(.noDrawable, using: mark)
+            return
+        }
+        let encodeMark = measurements?.begin()
+        guard let commandBuffer = queue.makeCommandBuffer() else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
         needsDisplay = false
         commandBuffer.label = "Present frame"
 
@@ -214,7 +242,10 @@ final class MetalRenderer {
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
         encoder.label = "Surface pass"
 
         if let texture = surfaceTexture, let source = resolvedSourceRect {
@@ -253,7 +284,32 @@ final class MetalRenderer {
             }
         }
         encoder.endEncoding()
+        if let measurements, let mark {
+            let presentationTiming = presentationTiming
+            let submittedAt = CACurrentMediaTime()
+            commandBuffer.addCompletedHandler { buffer in
+                if buffer.status == .completed {
+                    measurements.increment(.gpuCompleted, using: mark)
+                    let start = buffer.gpuStartTime, end = buffer.gpuEndTime
+                    if start.isFinite, end.isFinite, start > 0, end >= start {
+                        measurements.record(.gpuExecution, seconds: end - start, using: mark)
+                    } else { measurements.increment(.gpuTimingUnavailable, using: mark) }
+                } else if buffer.status == .error {
+                    measurements.increment(.gpuFailed, using: mark)
+                }
+            }
+            drawable.addPresentedHandler { presented in
+                presentationTiming.presented(at: presented.presentedTime, submittedAt: submittedAt,
+                                             measurements: measurements, mark: mark)
+            }
+        }
         commandBuffer.present(drawable)
         commandBuffer.commit()
+        measurements?.record(.encodeSubmit, since: encodeMark)
+        measurements?.increment(.submissions, using: mark)
+        if let mark, let previousSubmission, mark.sameCapture(as: previousSubmission) {
+            measurements?.record(.submissionInterval, since: previousSubmission)
+        }
+        previousSubmission = measurements?.begin()
     }
 }

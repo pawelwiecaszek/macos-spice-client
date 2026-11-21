@@ -25,8 +25,11 @@ struct VideoFrameQueue {
         let destination: Rect
         let ticket: VideoStreamReports.Ticket?
         let sequence: UInt64
-        init(time: UInt32, pixels: PixelBuffer, destination: Rect, ticket: VideoStreamReports.Ticket?, sequence: UInt64 = 0) {
+        let measurement: GraphicsMeasurements.Mark?
+        init(time: UInt32, pixels: PixelBuffer, destination: Rect, ticket: VideoStreamReports.Ticket?, sequence: UInt64 = 0,
+             measurement: GraphicsMeasurements.Mark? = nil) {
             self.time = time; self.pixels = pixels; self.destination = destination
+            self.measurement = measurement
             self.ticket = ticket; self.sequence = sequence
         }
     }

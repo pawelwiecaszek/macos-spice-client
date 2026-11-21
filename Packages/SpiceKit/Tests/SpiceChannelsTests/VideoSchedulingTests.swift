@@ -125,11 +125,61 @@ struct VideoSchedulingTests {
         await fixture.close()
     }
 
-    private func makeFixture(clock: MultimediaClock?, codec: VideoCodecType = .mjpeg) async throws -> Fixture {
+    @Test func measurementsCountRealCodecAndDisjointSchedulerOutcomes() async throws {
+        let time = ManualTime(), clock = MultimediaClock(now: { time.now })
+        clock.set(100)
+        let measurements = GraphicsMeasurements()
+        let fixture = try await makeFixture(clock: clock, measurements: measurements)
+        measurements.start()
+        let jpeg = try redJPEG()
+        try await fixture.server.send(data(jpeg, time: 100).encode()
+            + data(jpeg, time: 90).encode()
+            + data(jpeg, time: UInt32.max - 100).encode()
+            + data(jpeg, time: 3000).encode()
+            + data(jpeg, time: 200).encode())
+        _ = try await fixture.barrier()
+        let snapshot = measurements.snapshot()
+        #expect(snapshot.counters[.streamFrames] == 5)
+        #expect(snapshot.counters[.codecMJPEGFrames] == 5)
+        #expect(snapshot.counters[.compressedBytes] == UInt64(jpeg.count * 5))
+        #expect(snapshot.counters[.decodedFrames] == 5)
+        #expect(snapshot.counters[.videoCanvasCommits] == 1)
+        #expect(snapshot.counters[.backwards] == 1)
+        #expect(snapshot.counters[.late] == 1)
+        #expect(snapshot.counters[.farFuture] == 1)
+        #expect(snapshot.maxPendingPixels == 4)
+        #expect(snapshot.timings[.videoDecode]?.count == 5)
+        #expect(snapshot.timings[.canvasCopy]?.count == 1)
+        measurements.stop()
+        let frozen = measurements.snapshot().report()
+        time.advance(.milliseconds(100))
+        try await fixture.display.processVideoDeadlines()
+        #expect(measurements.snapshot().report() == frozen)
+        #expect(await fixture.display.primarySurface()?[0, 0] != 0xFF000000)
+        await fixture.close()
+    }
+
+    @Test func queuedFrameFromPreviousCaptureCannotCountAsNewCommit() async throws {
+        let time = ManualTime(), clock = MultimediaClock(now: { time.now })
+        clock.set(100)
+        let measurements = GraphicsMeasurements()
+        let fixture = try await makeFixture(clock: clock, measurements: measurements)
+        measurements.start()
+        try await fixture.server.send(data(try redJPEG(), time: 200).encode())
+        _ = try await fixture.barrier()
+        measurements.start()
+        time.advance(.milliseconds(100))
+        try await fixture.display.processVideoDeadlines()
+        #expect(measurements.snapshot().counters[.videoCanvasCommits] == nil)
+        await fixture.close()
+    }
+
+    private func makeFixture(clock: MultimediaClock?, codec: VideoCodecType = .mjpeg,
+                             measurements: GraphicsMeasurements? = nil) async throws -> Fixture {
         let (client,server) = await MemoryByteStream.pair()
         let connection = ChannelConnection(type: .display, id: 0, stream: client, serverCaps: CapabilitySet())
         let (events,sink) = AsyncStream<DisplayEvent>.makeStream()
-        let display = DisplayChannel(connection: connection, events: sink, clock: clock)
+        let display = DisplayChannel(connection: connection, events: sink, clock: clock, measurements: measurements)
         let fixture = Fixture(display: display, server: server,
                               loop: Task { try await display.run() }, drain: Task { for await _ in events {} })
         try await server.send(surfaceCreate().encode() + streamCreate(codec: codec).encode())

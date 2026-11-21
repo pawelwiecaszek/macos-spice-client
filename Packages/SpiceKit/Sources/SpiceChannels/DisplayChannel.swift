@@ -31,11 +31,13 @@ public struct SurfaceUpdate: Sendable {
     public var surfaceID: UInt32
     public var rect: Rect
     public var pixels: [UInt32]
+    public var measurement: GraphicsMeasurements.Mark?
 
-    public init(surfaceID: UInt32, rect: Rect, pixels: [UInt32]) {
+    public init(surfaceID: UInt32, rect: Rect, pixels: [UInt32], measurement: GraphicsMeasurements.Mark? = nil) {
         self.surfaceID = surfaceID
         self.rect = rect
         self.pixels = pixels
+        self.measurement = measurement
     }
 }
 
@@ -124,6 +126,7 @@ public actor DisplayChannel {
     static let maxStreams = 64
 
     private let credit: DisplayUpdateCredit?
+    let measurements: GraphicsMeasurements?
     let clock: MultimediaClock?
     private let monitorResizeAuthority: MonitorResizeAuthority?
     var pendingReports: [QueuedVideoReport] = []
@@ -138,10 +141,12 @@ public actor DisplayChannel {
     /// server multimedia time) enables stream reports.
     public init(connection: ChannelConnection, events: AsyncStream<DisplayEvent>.Continuation,
                 credit: DisplayUpdateCredit? = nil, clock: MultimediaClock? = nil,
-                monitorResizeAuthority: MonitorResizeAuthority? = nil) {
+                monitorResizeAuthority: MonitorResizeAuthority? = nil,
+                measurements: GraphicsMeasurements? = nil) {
         self.connection = connection
         self.events = events
         self.credit = credit
+        self.measurements = measurements
         self.clock = clock
         self.monitorResizeAuthority = monitorResizeAuthority
     }
@@ -477,7 +482,9 @@ public actor DisplayChannel {
             dirty = nil
             return
         }
+        let mark = measurements?.begin()
         if let credit, !credit.tryAcquire() {
+            measurements?.increment(.creditMisses, using: mark)
             // Renderer is behind: keep accumulating damage and look again shortly.
             flushScheduled = true
             Task {
@@ -489,7 +496,11 @@ public actor DisplayChannel {
         dirty = nil
         let region = surface.buffer.cropped(x: Int(clipped.left), y: Int(clipped.top),
                                             width: clipped.width, height: clipped.height)
-        events.yield(.update(SurfaceUpdate(surfaceID: id, rect: clipped, pixels: region.pixels)))
+        measurements?.record(.dirtyCrop, since: mark)
+        measurements?.increment(.updates, using: mark)
+        measurements?.increment(.updateBytes, by: UInt64(region.pixels.count) * 4, using: mark)
+        events.yield(.update(SurfaceUpdate(surfaceID: id, rect: clipped, pixels: region.pixels,
+                                          measurement: measurements?.begin())))
     }
 
     /// Current primary surface pixels (for snapshots and tests).

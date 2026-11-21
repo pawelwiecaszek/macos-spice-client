@@ -117,3 +117,12 @@ Ravada code-evidence links:
 
 GTK API documentation is a behavioral reference, not a dependency or permission to
 copy implementation. The client remains native Swift/Metal with no new libraries.
+
+### C6 measurement preparation
+
+An opt-in [graphics capture](VIDEO_MEASUREMENTS.md) now instruments the existing
+CPU-pixel pipeline without changing codec selection, scheduling or upload ownership.
+It distinguishes actual codecs, decode/copy/upload timings, scheduler outcomes,
+GPU completion and positive presentation timestamps. This is baseline tooling, not
+a reduced-copy implementation or evidence of a measured performance improvement.
+Live baseline remains pending; process CPU/memory require separate measurements.

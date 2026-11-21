@@ -155,6 +155,7 @@ public actor SpiceSession {
     private var usbSlots: [USBRedirChannel] = []
     private let usbAllowed: Bool
     static let maxUSBSlots = 16
+    private let graphicsMeasurements: GraphicsMeasurements?
     private let localUSBFilter: USBFilter?
     private var smartcard: SmartcardChannel?
     /// `enable-smartcard=0` disables smartcards on every transport (channel and USB reader).
@@ -164,7 +165,9 @@ public actor SpiceSession {
     private var channelsRequested = false
 
     public init(profile: ConnectionProfile, connector: any StreamConnector, encryptor: any TicketEncryptor,
-                fileTransferStatusTimeout: Duration = .seconds(30)) {
+                fileTransferStatusTimeout: Duration = .seconds(30),
+                graphicsMeasurements: GraphicsMeasurements? = nil) {
+        self.graphicsMeasurements = graphicsMeasurements
         self.fileTransfers = SessionFileTransferState(timeout: fileTransferStatusTimeout)
         (events, eventSink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
         (displayEvents, displaySink) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
@@ -198,8 +201,9 @@ public actor SpiceSession {
 
     #if canImport(Network) && canImport(Security)
     /// Uses Network.framework and Security.framework.
-    public init(profile: ConnectionProfile) {
-        self.init(profile: profile, connector: NetworkConnector(), encryptor: SecurityTicketEncryptor())
+    public init(profile: ConnectionProfile, graphicsMeasurements: GraphicsMeasurements? = nil) {
+        self.init(profile: profile, connector: NetworkConnector(), encryptor: SecurityTicketEncryptor(),
+                  graphicsMeasurements: graphicsMeasurements)
     }
     #endif
 
@@ -599,7 +603,7 @@ public actor SpiceSession {
             let supportsMonitors = connection.serverCaps.contains(DisplayCapability.monitorsConfig.rawValue)
             eventSink.yield(.displayMonitorConfiguration(channel: id, supported: supportsMonitors))
             let channel = DisplayChannel(connection: connection, events: displaySink, credit: displayCredit, clock: clock,
-                                         monitorResizeAuthority: monitorResizeAuthorities[Int(id)])
+                                         monitorResizeAuthority: monitorResizeAuthorities[Int(id)], measurements: graphicsMeasurements)
             display = channel
             spawn("display", critical: true, connection: connection) { try await channel.run() }
         case .display:
@@ -609,7 +613,7 @@ public actor SpiceSession {
             let (stream, sink) = AsyncStream<DisplayEvent>.makeStream(bufferingPolicy: .unbounded)
             let channel = DisplayChannel(connection: connection, events: sink,
                                          credit: secondaryDisplayCredits[Int(id) - 1], clock: clock,
-                                         monitorResizeAuthority: monitorResizeAuthorities[Int(id)])
+                                         monitorResizeAuthority: monitorResizeAuthorities[Int(id)], measurements: graphicsMeasurements)
             secondaryDisplays[id] = channel
             let forward = secondaryDisplaySink
             tasks.append(Task {

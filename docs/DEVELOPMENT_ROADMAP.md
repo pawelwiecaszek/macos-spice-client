@@ -266,3 +266,8 @@ Resume, force/reset and unverified backends/roles remain outside this acceptance
 Next is C6's measured video-efficiency baseline, followed by only justified
 optimizations. The final Apple HIG audit remains scheduled after the agreed
 functional phases; optional extensions are separately scoped.
+
+C6 now has an opt-in [graphics measurement slice](VIDEO_MEASUREMENTS.md): bounded
+in-memory decode, scheduling, upload, GPU-completion and presentation aggregates,
+with explicit Session-menu capture/export. Live baseline and measured optimization
+remain pending; the accepted Phase 6 bundle stays installed.

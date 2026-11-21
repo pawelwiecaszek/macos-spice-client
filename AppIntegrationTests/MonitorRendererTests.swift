@@ -1,5 +1,6 @@
 import AppKit
 import Testing
+import SpiceKit
 @testable import SpiceClient
 
 @MainActor
@@ -52,5 +53,28 @@ struct MonitorRendererTests {
         owner.destroySurface()
         head.adoptSurface(from: owner)
         #expect(head.surfaceTexture == nil && head.presentationSize == .zero)
+    }
+
+    @Test func sharedHeadsCountOnlyTheOwnersAcceptedUpload() throws {
+        let measurements = GraphicsMeasurements()
+        let owner = try MetalRenderer(measurements: measurements), head = try MetalRenderer()
+        owner.createSurface(width: 2, height: 2)
+        measurements.start()
+        let mark = measurements.begin()
+        owner.apply(SurfaceUpdate(surfaceID: 0, rect: Rect(x: 0, y: 0, width: 2, height: 2),
+                                  pixels: [UInt32](repeating: 0xFF123456, count: 4), measurement: mark))
+        head.adoptSurface(from: owner)
+        #expect(head.measurements === measurements)
+        #expect(head.surfaceTexture === owner.surfaceTexture)
+        #expect(measurements.snapshot().counters[.uploadCount] == 1)
+        #expect(measurements.snapshot().counters[.uploadBytes] == 16)
+        #expect(measurements.snapshot().timings[.handoff]?.count == 1)
+        owner.apply(SurfaceUpdate(surfaceID: 0, rect: Rect(x: 0, y: 0, width: 2, height: 3),
+                                  pixels: [UInt32](repeating: 0, count: 6), measurement: mark))
+        #expect(measurements.snapshot().counters[.uploadCount] == 1)
+        measurements.stop()
+        owner.apply(SurfaceUpdate(surfaceID: 0, rect: Rect(x: 0, y: 0, width: 2, height: 2),
+                                  pixels: [UInt32](repeating: 0, count: 4), measurement: mark))
+        #expect(measurements.snapshot().counters[.uploadCount] == 1)
     }
 }

@@ -55,6 +55,7 @@ final class SessionController: RemoteDisplayViewDelegate {
     let smartcard: SmartcardController
     @ObservationIgnored let clipboard: ClipboardController
     let audio: AudioController
+    let performance: SessionPerformanceController
     let files: FileTransferController
     @ObservationIgnored let displayView: RemoteDisplayView?
     @ObservationIgnored private let session: SpiceSession
@@ -90,14 +91,16 @@ final class SessionController: RemoteDisplayViewDelegate {
         reusableProfile = profile.password == nil
         self.title = profile.displayTitle
         self.vmRef = resolvedOrigin.proxmoxReference
-        let session = SpiceSession(profile: profile)
+        let performance = SessionPerformanceController()
+        self.performance = performance
+        let session = SpiceSession(profile: profile, graphicsMeasurements: performance.measurements)
         self.session = session
         self.usb = USBController(session: session, profile: profile)
         self.smartcard = SmartcardController(session: session, usb: usb)
         self.clipboard = ClipboardController(session: session, settings: settings)
         self.audio = AudioController(session: session, settings: settings)
         self.files = FileTransferController(session: session)
-        if let renderer = try? MetalRenderer() {
+        if let renderer = try? MetalRenderer(measurements: performance.measurements) {
             displayView = RemoteDisplayView(renderer: renderer)
         } else {
             displayView = nil
@@ -188,6 +191,7 @@ final class SessionController: RemoteDisplayViewDelegate {
     }
 
     func stop() {
+        performance.stop()
         isStopped = true
         reconnectTask?.cancel()
         restoreTask?.cancel()
@@ -229,6 +233,7 @@ final class SessionController: RemoteDisplayViewDelegate {
     @ObservationIgnored private var reconnectCancelled = false
 
     private func sessionEnded(_ failure: SessionFailure?) {
+        performance.stop()
         guard !reconnectCancelled else { return }
         isAuthenticationFailure = failure?.isAuthenticationFailure ?? false
         lastFailureMessage = failure?.message

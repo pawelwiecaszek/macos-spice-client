@@ -42,7 +42,7 @@ final class SessionDisplays {
     func handle(_ event: DisplayEvent, channel: UInt8) {
         guard !stopped, channel < SpiceSession.maxDisplays else { return }
         if case .update = event { } else { invalidateResizeIntent() }
-        if sources[channel] == nil, let renderer = try? MetalRenderer() { sources[channel] = Source(renderer: renderer) }
+        if sources[channel] == nil, let renderer = try? MetalRenderer(measurements: primary.renderer.measurements) { sources[channel] = Source(renderer: renderer) }
         guard let source = sources[channel] else { return }
         switch event {
         case .topologyAuthorization(let authorization):

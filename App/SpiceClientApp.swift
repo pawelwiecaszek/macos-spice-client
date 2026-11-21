@@ -35,10 +35,25 @@ struct SpiceClientApp: App {
                     .keyboardShortcut(.delete, modifiers: [.control, .option, .command])
                 Button("Release Cursor") { SessionWindowManager.shared.keyController?.releaseCursor() }
                 Divider()
+                Menu("Performance") {
+                    let controller = SessionMenuFocus.shared.controller
+                    Button("Start Measurement Capture") { SessionWindowManager.shared.keyMeasurementController?.performance.start() }
+                        .disabled(controller == nil || controller?.performance.isRecording == true || !isConnected(controller))
+                    Button("Stop Measurement Capture") { SessionWindowManager.shared.keyMeasurementController?.performance.stop() }
+                        .disabled(controller?.performance.isRecording != true)
+                    Button("Copy Measurement Summary") { SessionWindowManager.shared.keyMeasurementController?.performance.copySummary() }
+                        .disabled(controller?.performance.hasCapture != true)
+                }
+                Divider()
                 Button("Toggle Full Screen") { SessionWindowManager.shared.keyController?.toggleFullscreen() }
                     .keyboardShortcut("f", modifiers: [.control, .command])
             }
         }
+    }
+    private func isConnected(_ controller: SessionController?) -> Bool {
+        guard let controller else { return false }
+        if case .connected = controller.phase { return true }
+        return false
     }
 }
 

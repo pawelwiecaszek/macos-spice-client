@@ -28,6 +28,16 @@ final class SessionWindowManager: NSObject, NSWindowDelegate {
         windows.values.first { $0.window === window }?.controller
     }
 
+    var keyMeasurementController: SessionController? {
+        NSApp.keyWindow.flatMap { measurementController(for: $0) }
+    }
+
+    func measurementController(for window: NSWindow) -> SessionController? {
+        windows.values.first { entry in
+            entry.window === window || entry.controller.displays?.windows.values.contains { $0.window === window } == true
+        }?.controller
+    }
+
     // MARK: Opening files
 
     /// Connection files are a few KiB; anything bigger isn't one.
@@ -144,6 +154,7 @@ final class SessionWindowManager: NSObject, NSWindowDelegate {
         window.center()
         controller.window = window
         windows[controller.id] = (window, controller)
+        SessionMenuFocus.shared.refresh(window: NSApp.keyWindow)
 
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
@@ -169,6 +180,7 @@ final class SessionWindowManager: NSObject, NSWindowDelegate {
         if !fullScreen { window.setFrame(frame, display: true) }
         controller.window = window
         windows[controller.id] = (window, controller)
+        SessionMenuFocus.shared.refresh(window: NSApp.keyWindow)
         controller.start()
         if window.isKeyWindow, let view = controller.displayView { window.makeFirstResponder(view) }
     }
@@ -178,6 +190,7 @@ final class SessionWindowManager: NSObject, NSWindowDelegate {
               let entry = windows.first(where: { $0.value.window === window }) else { return }
         entry.value.controller.stop()
         windows.removeValue(forKey: entry.key)
+        SessionMenuFocus.shared.refresh(window: NSApp.keyWindow)
     }
 
     func closeAll() {

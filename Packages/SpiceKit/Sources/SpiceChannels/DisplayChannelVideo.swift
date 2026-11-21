@@ -65,6 +65,16 @@ extension DisplayChannel {
     func handleStreamData(_ data: StreamData) throws {
         processReadyVideoFrames()
         guard var stream = streams[data.streamID] else { return }
+        let mark = measurements?.begin()
+        measurements?.increment(.streamFrames, using: mark)
+        measurements?.increment(.compressedBytes, by: UInt64(data.data.count), using: mark)
+        let codecCounter: GraphicsMeasurements.Counter = switch stream.create.codec {
+        case .mjpeg: .codecMJPEGFrames
+        case .h264: .codecH264Frames
+        case .h265: .codecH265Frames
+        default: .codecOtherFrames
+        }
+        measurements?.increment(codecCounter, using: mark)
         if let resize = data.resize { stream.destination = resize.destination }
         let ticket = try stream.report?.arrive(time: data.multimediaTime, at: .now)
         var decoded: PixelBuffer?
@@ -83,7 +93,9 @@ extension DisplayChannel {
             break
         default: break
         }
+        measurements?.record(.videoDecode, since: mark)
         guard var frame = decoded else {
+            measurements?.increment(decodeFailed ? .decodeFailures : .keyframeWaits, using: mark)
             if decodeFailed { queueUnsupported(streamID: data.streamID, stream: &stream) }
             // A decoder can legitimately wait for its first key frame. Resolve
             // bookkeeping without misreporting that as an unsupported codec.
@@ -93,10 +105,12 @@ extension DisplayChannel {
             ensureVideoTimer()
             return
         }
+        measurements?.increment(.decodedFrames, using: mark)
+        measurements?.observeVideo(width: frame.width, height: frame.height, pendingPixels: pendingVideoPixels, using: mark)
         if !stream.create.isTopDown { frame.flipVertically() }
         videoFrameSequence &+= 1
         let pending = VideoFrameQueue.Frame(time: data.multimediaTime, pixels: frame,
-                                            destination: stream.destination, ticket: ticket, sequence: videoFrameSequence)
+                                            destination: stream.destination, ticket: ticket, sequence: videoFrameSequence, measurement: mark)
         let now = clock?.now
         switch VideoFrameTiming.decision(frame: pending.time, now: now) {
         case .present:
@@ -119,6 +133,7 @@ extension DisplayChannel {
                 completeVideoFrame(.init(frame: pending, outcome: .pressure), streamID: data.streamID, stream: &stream, now: now)
             }
         }
+        measurements?.observeVideo(width: frame.width, height: frame.height, pendingPixels: pendingVideoPixels, using: mark)
         takeVideoReports(streamID: data.streamID, stream: &stream)
         streams[data.streamID] = stream
         ensureVideoTimer()
@@ -131,14 +146,28 @@ extension DisplayChannel {
         } ?? false
         stream.report?.complete(completed.frame.ticket, lateDrop: completed.isLateDrop || backwards,
                                 delay: now.map { VideoFrameTiming.delay(frame: completed.frame.time, now: $0) })
+        let mark = completed.frame.measurement
+        let outcome: GraphicsMeasurements.Counter? = switch completed.outcome {
+        case .present: backwards ? .backwards : nil
+        case .late: .late
+        case .superseded: .superseded
+        case .farFuture: .farFuture
+        case .pressure: .pressure
+        }
+        if let outcome { measurements?.increment(outcome, using: mark) }
         guard case .present = completed.outcome else { return }
         guard !backwards else { return }
+        let copyMark = measurements?.begin()
         stream.lastPresentedTime = completed.frame.time
         let frame = completed.frame
         let base = DisplayBase(surfaceID: stream.create.surfaceID, box: frame.destination, clip: stream.clip)
         mutate(base) {
             $0.copy(from: frame.pixels, sourceArea: frame.pixels.bounds, box: frame.destination,
                     clip: stream.clip, rop: .opPut, scaleMode: .interpolate)
+        }
+        if let mark, let copyMark, mark.sameCapture(as: copyMark) {
+            measurements?.record(.canvasCopy, since: copyMark)
+            measurements?.increment(.videoCanvasCommits, using: mark)
         }
     }
 
