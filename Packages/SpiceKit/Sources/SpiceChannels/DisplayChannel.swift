@@ -213,9 +213,31 @@ public actor DisplayChannel {
     // MARK: Dispatch
 
     private func handle(_ message: SpiceMessage) throws {
+        let mark = measurements?.begin()
+        measurements?.increment(.displayMessages, using: mark)
+        measurements?.increment(.displayPayloadBytes, by: UInt64(message.payload.count), using: mark)
+        var succeeded = false
+        defer {
+            measurements?.record(.displayDispatch, since: mark)
+            if !succeeded { measurements?.increment(.displayDispatchFailures, using: mark) }
+        }
+        try dispatch(message)
+        succeeded = true
+    }
+
+    private func dispatch(_ message: SpiceMessage) throws {
         guard let type = DisplayServerMessage(rawValue: message.type) else {
             warnOnce(message.type, "unknown display message")
             return
+        }
+        let mark = measurements?.begin()
+        switch type {
+        case .drawFill: measurements?.increment(.drawFillMessages, using: mark)
+        case .drawCopy, .drawBlend: measurements?.increment(.drawCopyMessages, using: mark)
+        case .drawOpaque, .drawRop3, .drawStroke, .drawBlackness, .drawWhiteness,
+             .drawInvers, .drawTransparent, .drawAlphaBlend, .copyBits, .drawText:
+            measurements?.increment(.drawOtherMessages, using: mark)
+        default: break
         }
         let payload = message.payload
         switch type {
@@ -443,8 +465,28 @@ public actor DisplayChannel {
     }
 
     private func resolve(_ image: Image) throws -> PixelBuffer {
+        let mark = measurements?.begin()
+        measurements?.increment(.imageResolveAttempts, using: mark)
+        let kind: GraphicsMeasurements.Counter = switch image.payload {
+        case .bitmap: .imageBitmap
+        case .quic: .imageQUIC
+        case .lzRGB, .lzPLT: .imageLZ
+        case .glzRGB: .imageGLZ
+        case .zlibGLZRGB: .imageZlibGLZ
+        case .jpeg: .imageJPEG
+        case .jpegAlpha: .imageJPEGAlpha
+        case .lz4: .imageLZ4
+        case .fromCache: .imageCache
+        case .surface: .imageSurface
+        }
+        measurements?.increment(kind, using: mark)
+        defer { measurements?.record(.imageResolve, since: mark) }
         let snapshot = surfaces
-        return try resolver.resolve(image) { snapshot[$0]?.buffer }
+        do { return try resolver.resolve(image) { snapshot[$0]?.buffer } }
+        catch {
+            measurements?.increment(.imageResolveFailures, using: mark)
+            throw error
+        }
     }
 
     /// Applies a drawing operation to the target surface and records the dirty area.
@@ -453,6 +495,9 @@ public actor DisplayChannel {
             log.debug("draw to unknown surface \(base.surfaceID)")
             return
         }
+        let mark = measurements?.begin()
+        measurements?.increment(.canvasMutations, using: mark)
+        defer { measurements?.record(.canvasMutation, since: mark) }
         surfaces[base.surfaceID] = nil  // keep the buffer uniquely referenced while mutating
         defer { surfaces[base.surfaceID] = state }
         let changed = try body(&state.buffer)

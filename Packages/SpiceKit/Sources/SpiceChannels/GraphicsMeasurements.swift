@@ -3,11 +3,16 @@ import Synchronization
 /// Opt-in, bounded graphics aggregates. Never retains guest content or identifiers.
 public final class GraphicsMeasurements: Sendable {
     public enum Stage: String, CaseIterable, Sendable {
+        case displayDispatch, imageResolve, canvasMutation
         case videoDecode, canvasCopy, dirtyCrop, handoff, textureUpload, drawableWait
         case encodeSubmit, gpuExecution, presentationLatency, presentationInterval, submissionInterval
     }
 
     public enum Counter: String, CaseIterable, Sendable {
+        case displayMessages, displayPayloadBytes, displayDispatchFailures, canvasMutations
+        case imageResolveAttempts, imageResolveFailures, imageBitmap, imageQUIC, imageLZ
+        case imageGLZ, imageZlibGLZ, imageJPEG, imageJPEGAlpha, imageLZ4, imageCache, imageSurface
+        case drawFillMessages, drawCopyMessages, drawOtherMessages
         case streamFrames, compressedBytes, codecMJPEGFrames, codecH264Frames, codecH265Frames
         case codecOtherFrames, decodedFrames, keyframeWaits, decodeFailures, videoCanvasCommits
         case late, superseded, farFuture, pressure, backwards, updates, updateBytes, creditMisses
@@ -62,7 +67,7 @@ public final class GraphicsMeasurements: Sendable {
         public let maxPendingPixels: Int
 
         public func report() -> String {
-            var lines = ["Graphics measurements v1 (content-free)",
+            var lines = ["Graphics measurements v2 (content-free)",
                          "active: \(active)", "elapsedSeconds: \(elapsedSeconds)"]
             for counter in Counter.allCases { lines.append("\(counter.rawValue): \(counters[counter, default: 0])") }
             for stage in Stage.allCases {
@@ -71,7 +76,7 @@ public final class GraphicsMeasurements: Sendable {
                 lines.append("\(stage.rawValue): count=\(timing.count) totalNs=\(timing.totalNanoseconds) maxNs=\(timing.maxNanoseconds) p95UpperNs=\(p95)")
             }
             lines.append("maxVideoWidth: \(maxVideoWidth) maxVideoHeight: \(maxVideoHeight) maxPendingPixels: \(maxPendingPixels)")
-            lines.append("Stage durations may overlap. Decode includes decoder wait and CPU conversion. GPU duration is not GPU utilization. Unknown presentation timestamps are not confirmed drops.")
+            lines.append("Stage durations overlap: displayDispatch includes parsing, image resolution and canvas work; canvasMutation includes video commits. Image resolution includes cache/surface lookup, not just decoding. Decode includes decoder wait and CPU conversion. GPU duration is not GPU utilization. Unknown presentation timestamps are not confirmed drops.")
             return lines.joined(separator: "\n")
         }
     }

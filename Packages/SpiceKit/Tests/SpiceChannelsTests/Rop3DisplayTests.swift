@@ -88,11 +88,58 @@ struct Rop3DisplayTests {
         await display.close()
     }
 
-    private func replay(_ messages: [SpiceMessage]) async throws -> (PixelBuffer, Int) {
+    @Test func measurementsSeparateDispatchResolutionAndCanvasWithoutChangingPixels() async throws {
+        let metrics = GraphicsMeasurements()
+        metrics.start()
+        let messages = [surface(0), surface(1), fill(0, color: 0x0000_00FF),
+                        fill(1, color: 0x00FF_0000), rop(source: 1, code: 0x66)]
+        let (pixels, errors) = try await replay(messages, measurements: metrics)
+        let snapshot = metrics.snapshot()
+        #expect(errors == 0)
+        #expect(pixels.pixels == [0xFFFF_00FF, 0xFFFF_00FF, 0xFFFF_00FF])
+        #expect(snapshot.counters[.displayMessages] == 5)
+        #expect(snapshot.counters[.displayPayloadBytes] == UInt64(messages.reduce(0) { $0 + $1.payload.count }))
+        #expect(snapshot.counters[.drawFillMessages] == 2)
+        #expect(snapshot.counters[.drawOtherMessages] == 1)
+        #expect(snapshot.counters[.imageSurface] == 1)
+        #expect(snapshot.counters[.imageResolveAttempts] == 1)
+        #expect(snapshot.counters[.canvasMutations] == 3)
+        #expect(snapshot.timings[.displayDispatch]?.count == 5)
+        #expect(snapshot.timings[.imageResolve]?.count == 1)
+        #expect(snapshot.timings[.canvasMutation]?.count == 3)
+        #expect(snapshot.counters[.displayDispatchFailures] == nil)
+    }
+
+    @Test func unresolvedSourceCountsNestedFailureWithoutCanvasWork() async throws {
+        let metrics = GraphicsMeasurements()
+        metrics.start()
+        let (_, errors) = try await replay([surface(0), rop(source: 9, code: 0xCC)], measurements: metrics)
+        #expect(errors == 1)
+        let snapshot = metrics.snapshot()
+        #expect(snapshot.counters[.imageResolveAttempts] == 1)
+        #expect(snapshot.counters[.imageResolveFailures] == 1)
+        #expect(snapshot.counters[.displayDispatchFailures] == 1)
+        #expect(snapshot.counters[.canvasMutations] == nil)
+        #expect(snapshot.timings[.imageResolve]?.count == 1)
+    }
+
+    @Test func malformedDrawingCountsFailureWithoutInventingCanvasWork() async throws {
+        let metrics = GraphicsMeasurements()
+        metrics.start()
+        let malformed = SpiceMessage(type: DisplayServerMessage.drawCopy.rawValue, payload: [])
+        let (_, errors) = try await replay([surface(0), malformed], measurements: metrics)
+        #expect(errors == 1)
+        #expect(metrics.snapshot().counters[.displayDispatchFailures] == 1)
+        #expect(metrics.snapshot().counters[.drawCopyMessages] == 1)
+        #expect(metrics.snapshot().counters[.canvasMutations] == nil)
+        #expect(metrics.snapshot().timings[.displayDispatch]?.count == 2)
+    }
+
+    private func replay(_ messages: [SpiceMessage], measurements: GraphicsMeasurements? = nil) async throws -> (PixelBuffer, Int) {
         let (client, server) = await MemoryByteStream.pair()
         let connection = ChannelConnection(type: .display, id: 0, stream: client, serverCaps: CapabilitySet())
         let (events, sink) = AsyncStream<DisplayEvent>.makeStream()
-        let display = DisplayChannel(connection: connection, events: sink)
+        let display = DisplayChannel(connection: connection, events: sink, measurements: measurements)
         let drain = Task { for await _ in events {} }
         let loop = Task { try await display.run() }
         var ping = ByteWriter(); ping.writeU32(0xC1); ping.writeU64(0)

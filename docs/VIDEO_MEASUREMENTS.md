@@ -1,6 +1,6 @@
 # C6: measured video-efficiency baseline
 
-Status: pipeline integration verified; live baseline remains pending. The accepted Phase 6 application stays installed. No performance
+Status: initial graphics capture accepted; drawing-path baseline extension in progress. The accepted Phase 6 application stays installed. No performance
 improvement is claimed by this work.
 
 The first slice adds opt-in, content-free measurements before choosing an
@@ -105,3 +105,53 @@ queued video frames, disjoint scheduler outcomes, fixed-size collector overflow,
 concurrent callbacks, per-head presentation ordering, shared-texture single-upload
 accounting, explicit copy and same-window reconnect focus replacement. These checks
 do not substitute for a live measured workload. Installed Phase 6 is unchanged.
+
+## First live capture (build 5fc5ef3)
+
+The user captured 77.8365 seconds and confirmed normal video, audio, mouse and
+keyboard behavior. The report had zero stream frames and zero video codec counts,
+172,958 display updates / 814,574,848 logical update bytes, and 10,898 submissions.
+All 10,898 command buffers completed successfully; there were no missing drawable
+or setup failures. There were 10,895 positive presentation callbacks at Stop;
+the remaining callbacks are unknown, not demonstrated drops.
+
+Crop and upload calls totaled approximately 0.30 seconds; handoff intervals are
+elapsed queue delays, not CPU consumption. About 140 submissions/second is an
+aggregate presentation rate, not decoded video FPS. Uploads exceeded emitted
+updates by three at the capture boundary because already-queued updates can be
+consumed after Start. These independently observed stage counts need not balance
+inside one capture interval.
+
+This run did not exercise the VideoToolbox stream path. It supports measuring
+ordinary display drawing before choosing a lower-copy video optimization. It does
+not establish total CPU consumption, process memory, decoder bottlenecks, physical
+memory bandwidth or a performance improvement.
+
+## Drawing-path extension
+
+Report v2 adds display-message counts/bytes and dispatch duration, image-resolution
+attempts/failures and fixed image-type counters, plus canvas-mutation duration.
+Dispatch includes parsing, resolution (including masks) and canvas work; the
+nested stage durations must not be added together. Image-resolution timing wraps
+ordinary image sources/patterns, including cache and surface lookups; bitmap-mask
+resolution remains inside dispatch time only. Canvas mutation includes successful
+and throwing drawing operations on existing surfaces and video commits; counts
+are attempts, not changed pixel counts. No protocol behavior or codec policy is
+changed. All capture instrumentation adds overhead while enabled.
+
+The developer-only process sampler in `Tools/Measurements/sample_client_process.py` records
+bounded CPU-time deltas and sampled RSS for one explicitly selected client PID.
+100% CPU equals one core. It rejects process identity changes and excludes child
+and auxiliary processes; sampled RSS is not total graphics memory. Capture and
+process-sampling intervals must be reported separately, within the same steady
+workload. The sampler does not read the desktop, clipboard, network or credentials.
+
+## Drawing extension verification
+
+The package regression run passed 456 tests; the additional unresolved-source
+failure regression then passed in the final 10-test ROP3 suite. All 214 hosted
+tests pass. The signed Release build passes with Swift warnings treated as errors.
+The developer sampler has eight passing stdlib unit tests. Independent review
+found no instrumentation behavior/privacy blocker. The next live run must supply
+the drawing-stage report and a separately timed process sample before selecting
+an optimization. The installed application remains the accepted Phase 6 version.
