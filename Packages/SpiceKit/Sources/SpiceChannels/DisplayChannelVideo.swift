@@ -12,6 +12,9 @@ extension DisplayChannel {
         var unsupported = false
         var unsupportedReported = false
         var lastPresentedTime: UInt32?
+        #if canImport(ImageIO) && canImport(CoreGraphics)
+        var mjpegDecoder = MJPEGDecoder()
+        #endif
         #if canImport(VideoToolbox) && canImport(CoreMedia)
         var decoder: VideoDecoder?
         #endif
@@ -93,7 +96,12 @@ extension DisplayChannel {
         switch stream.create.codec {
         case .mjpeg:
             #if canImport(ImageIO)
-            do { decoded = try JPEGDecoder.decode(data.data) }
+            do {
+                decoded = try stream.mjpegDecoder.decode(data.data)
+                if stream.mjpegDecoder.lastUsedCachedHuffman {
+                    measurements?.increment(.mjpegRecoveredFrames, using: mark)
+                }
+            }
             catch {
                 decodeFailed = true
                 measurements?.increment(Self.mjpegFailure(error, empty: data.data.isEmpty), using: mark)

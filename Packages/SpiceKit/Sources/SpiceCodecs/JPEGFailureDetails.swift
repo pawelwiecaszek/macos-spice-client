@@ -8,6 +8,7 @@ public struct JPEGFailureDetails: Sendable {
     public enum Status: Sendable {
         case unexpectedEOF, invalidData, unknownType, readingHeader, incomplete, complete, other
     }
+    public let header: JPEGHeaderSummary
     public let hasStartMarker: Bool
     public let hasEndMarker: Bool
     public let sourceExists: Bool
@@ -18,6 +19,7 @@ public struct JPEGFailureDetails: Sendable {
 
     /// Reads source metadata only; does not attempt image creation or render a retry.
     public init(inspecting data: ArraySlice<UInt8>) {
+        header = JPEGHeaderSummary(inspecting: data)
         hasStartMarker = data.prefix(2).elementsEqual([0xFF, 0xD8])
         hasEndMarker = data.suffix(2).elementsEqual([0xFF, 0xD9])
         guard let source = CGImageSourceCreateWithData(Data(data) as CFData, nil) else {

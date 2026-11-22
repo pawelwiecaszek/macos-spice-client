@@ -126,3 +126,11 @@ It distinguishes actual codecs, decode/copy/upload timings, scheduler outcomes,
 GPU completion and positive presentation timestamps. This is baseline tooling, not
 a reduced-copy implementation or evidence of a measured performance improvement.
 Live baseline remains pending; process CPU/memory require separate measurements.
+
+C6 has fixture-supported QUIC row-access and GLZ dictionary-index improvements
+with user-reported functional acceptance on the tested deployment. Live workload
+mix varies, so no exact end-to-end gain is claimed. The MJPEG compatibility slice
+adds bounded same-stream verified Huffman-table state for abbreviated baseline
+frames; synthetic pixel/lifecycle checks and live acceptance are recorded in
+[MJPEG_HUFFMAN_STATE.md](MJPEG_HUFFMAN_STATE.md). No guessed table definitions,
+external decoder dependency, or standalone JPEG/JPEG_ALPHA policy change is added.

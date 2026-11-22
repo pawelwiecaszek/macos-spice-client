@@ -265,3 +265,25 @@ rejection. Its GLZ-heavy drawing workload motivated a controlled
 [GLZ dictionary-index experiment](GLZ_WINDOW_INDEX.md), with a positive synthetic
 result and live validation still pending. Start capture before playback startup
 to include any initial stream offers in the next diagnostic run.
+
+## Header followup and per-stream table compatibility
+
+Report v5 adds a bounded 64 KiB pre-scan header probe for rejected MJPEG frames.
+DHT/DQT/SOS flags mean marker presence before the first scan, not validated tables
+or whole-file absence. The probe does not inspect entropy data or retain payloads.
+A zero SOF height can defer dimensions via DNL; missing tables can be legitimate
+in abbreviated formats. These flags alone are not validity/rejection decisions.
+Header parsing follows ITU-T T.81 Annex B tables B.1/B.2; all offsets/lengths are
+checked and malformed/budget-limited probes suppress absence conclusions.
+
+Developer-only synthetic tests using the already-installed libjpeg encoder accept
+baseline/RGB/progressive/arithmetic JPEGs at 32×637/638/770, 1×1 and 2×2 through
+ImageIO. Removing DHT or DQT reproduces complete-status/image-creation rejection.
+This is a candidate explanation, not identification of the original live bytes.
+
+The bounded [same-stream Huffman compatibility plan](MJPEG_HUFFMAN_STATE.md)
+addresses a version-specific encoder behavior rather than installing a new codec
+or guessing tables. A fresh stream must establish verified tables itself. No
+standalone JPEG, JPEG_ALPHA or image-resolution behavior changes. Report
+mjpegRecoveredFrames counts only successful frames decoded using verified
+same-stream Huffman tables; live acceptance remains required.

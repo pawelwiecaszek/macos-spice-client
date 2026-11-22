@@ -43,3 +43,22 @@ All 469 package tests pass, including existing real-server replay/pixel oracles,
 new dictionary lifecycle tests and benchmarks. Independent review approved the
 heap/key invariants, reset, replacement and lifetime behavior. Live performance
 and recurring MJPEG rejection remain unverified; installed Phase 6 is unchanged.
+
+## Live functional acceptance (2026-11-22)
+
+Build 4f20121 resolved 899,506 images over 109.4317 seconds: 569,109 GLZ sources
+in 1.7036 seconds and 330,395 QUIC sources in 24.8462 seconds. Drawing-resolution
+and dispatch failures were zero; all 9,761 GPU submissions completed. The user
+reported no playback or input problems, including around the recorded 4.68-second
+presentation interval. That interval alone cannot establish a visible stall.
+
+The separately sampled 60.0115-second process subset used 37.4 CPU seconds
+(62.3214% of one core), mean RSS 286,632.13 KiB and sampled max 290,000 KiB.
+CPU/memory values were lower than the earlier process sample, while codec/tile
+mix and capture lengths differed; no exact end-to-end speedup is claimed. Both
+synthetic scaling and the live GLZ elapsed result support keeping the optimization.
+
+MJPEG rejection recurred 17 times out of 34 arrivals: all failed ordinary-route
+frames had boundary markers and ImageIO JPEG recognition, image presence and
+complete source/image status. Header/scan facts need investigation; complete
+status does not prove image creation will succeed. Installed Phase 6 is unchanged.

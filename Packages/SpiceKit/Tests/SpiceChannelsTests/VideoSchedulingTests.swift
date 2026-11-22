@@ -205,6 +205,9 @@ struct VideoSchedulingTests {
         let details = JPEGFailureDetails(inspecting: wrapped[3..<(3 + jpeg.count)])
         #expect(details.hasStartMarker && details.hasEndMarker)
         #expect(details.sourceExists && details.hasImage && details.sourceIsJPEG)
+        #expect(details.header.width == 2 && details.header.height == 2)
+        #expect(details.header.process == .baseline || details.header.process == .progressive)
+        #expect(details.header.hasScan && !details.header.malformedHeader)
         let missingEnd = JPEGFailureDetails(inspecting: wrapped[3..<(1 + jpeg.count)])
         #expect(missingEnd.hasStartMarker && !missingEnd.hasEndMarker)
         let empty = JPEGFailureDetails(inspecting: [UInt8]()[...])
@@ -231,6 +234,42 @@ struct VideoSchedulingTests {
         #expect(result.counters[.decodedFrames] == 1)
         #expect(await fixture.display.primarySurface()?[0, 0] != 0xFF000000)
         await fixture.close()
+    }
+
+    @Test func abbreviatedMJPEGUsesOnlyItsOwnStreamTablesAndReplacementResetsThem() async throws {
+        let measurements = GraphicsMeasurements()
+        let fixture = try await makeFixture(clock: nil, measurements: measurements)
+        let full = try redJPEG()
+        let abbreviated = try withoutHuffman(full)
+        measurements.start()
+        try await fixture.server.send(data(full, time: 1).encode() + data(abbreviated, time: 2).encode())
+        _ = try await fixture.barrier()
+        #expect(measurements.snapshot().counters[.decodedFrames] == 2)
+        #expect(measurements.snapshot().counters[.mjpegRecoveredFrames] == 1)
+        #expect(measurements.snapshot().counters[.decodeFailures] == nil)
+        #expect(await fixture.display.primarySurface() == (try JPEGDecoder.decode(full[...])))
+        try await fixture.server.send(streamCreate().encode() + data(abbreviated, time: 3).encode())
+        _ = try await fixture.barrier()
+        #expect(measurements.snapshot().counters[.decodeFailures] == 1)
+        try await fixture.server.send(data(full, time: 4).encode() + data(abbreviated, time: 5).encode())
+        _ = try await fixture.barrier()
+        #expect(measurements.snapshot().counters[.decodedFrames] == 4)
+        #expect(measurements.snapshot().counters[.mjpegRecoveredFrames] == 2)
+        await fixture.close()
+    }
+
+    /// Synthetic encoder output only; remove DHT segments before the first scan.
+    private func withoutHuffman(_ bytes: [UInt8]) throws -> [UInt8] {
+        var result = Array(bytes.prefix(2)), offset = 2
+        while offset + 4 <= bytes.count {
+            let marker = bytes[offset + 1]
+            if marker == 0xDA { result.append(contentsOf: bytes[offset...]); return result }
+            let length = Int(bytes[offset + 2]) << 8 | Int(bytes[offset + 3])
+            try #require(length >= 2 && offset + 2 + length <= bytes.count)
+            if marker != 0xC4 { result.append(contentsOf: bytes[offset..<(offset + 2 + length)]) }
+            offset += 2 + length
+        }
+        throw CodecError.truncated
     }
 
     private func makeFixture(clock: MultimediaClock?, codec: VideoCodecType = .mjpeg,
@@ -276,7 +315,8 @@ struct VideoSchedulingTests {
             provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
         let output = NSMutableData()
         let destination = try #require(CGImageDestinationCreateWithData(output, "public.jpeg" as CFString, 1, nil))
-        CGImageDestinationAddImage(destination, image, nil)
+        CGImageDestinationAddImage(destination, image,
+            [kCGImagePropertyJFIFDictionary: [kCGImagePropertyJFIFIsProgressive: false]] as CFDictionary)
         #expect(CGImageDestinationFinalize(destination))
         return Array(output as Data)
     }
