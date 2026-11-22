@@ -480,7 +480,12 @@ public actor DisplayChannel {
         case .surface: .imageSurface
         }
         measurements?.increment(kind, using: mark)
-        defer { measurements?.record(.imageResolve, since: mark) }
+        let stage: GraphicsMeasurements.Stage = switch image.payload {
+        case .quic: .quicResolve
+        case .glzRGB: .glzResolve
+        default: .otherImageResolve
+        }
+        defer { measurements?.record(.imageResolve, and: stage, since: mark) }
         let snapshot = surfaces
         do { return try resolver.resolve(image) { snapshot[$0]?.buffer } }
         catch {

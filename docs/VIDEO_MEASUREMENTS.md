@@ -155,3 +155,61 @@ The developer sampler has eight passing stdlib unit tests. Independent review
 found no instrumentation behavior/privacy blocker. The next live run must supply
 the drawing-stage report and a separately timed process sample before selecting
 an optimization. The installed application remains the accepted Phase 6 version.
+
+## Drawing live baseline (build 5621dd7)
+
+The user's report v2 covered 94.6214 seconds: 433,627 DrawCopy messages and image
+resolution attempts, with zero display-dispatch/image-resolution failures. There
+were 123,632 QUIC sources, 309,994 GLZ sources and one LZ source. Image resolution
+totaled 56.1438 seconds within 57.1951 seconds of dispatch; canvas mutation,
+cropping and texture upload each totaled under 0.67 seconds. These elapsed totals
+include scheduling/measurement overhead and are not a CPU stack profile.
+
+Two MJPEG frames arrived: one decoded and one failed. The original undifferentiated
+failure counter cannot identify that failure's cause. The successful frame's
+32×587 dimensions do not describe the failed frame. No H.264/H.265 frames arrived.
+All 10,959 submitted command buffers completed; outstanding presentation callbacks
+at Stop are unknown outcomes. Stage counts may differ at capture boundaries.
+
+A separately timed steady subset sampled the client process for 60.0130 seconds
+(61 RSS observations): 50.59 cumulative CPU seconds, 84.2984% of one core, mean
+RSS 299,255.34 KiB and sampled maximum 301,104 KiB. These are process-only values,
+excluding auxiliary services; their shorter interval differs from graphics capture.
+The evidence favors examining image resolution before lower-copy VT delivery,
+but cannot attribute that cost to GLZ versus QUIC merely from their counts.
+
+## Per-codec resolution and MJPEG followup
+
+Report v3 splits the same elapsed image-resolution observation into `quicResolve`,
+`glzResolve` or `otherImageResolve`. The aggregate and category use one elapsed
+sample, so category recording overhead does not inflate the category relative to
+the aggregate. Plain GLZ is separate; ZLIB-GLZ is currently in other resolution.
+These still include resolver/history/cache work, not only pixel decoding.
+
+MJPEG failures now have fixed local categories: empty payload, ImageIO source/image
+rejection, size-limit rejection, render-context failure and other codec failure.
+No payload, error description or failed image is retained. ImageIO rejection does
+not prove a server bug or uniquely identify malformed input. Tests reject empty
+and invalid JPEGs, then render a valid JPEG on the same stream. Existing error
+handling and server-report behavior are preserved. A fresh live report is needed
+to classify a recurring failure; the original failed frame cannot be reconstructed.
+
+`ImageResolveBenchmarkTests` replays the existing sanitized `glz.bin` and
+`auto-glz.bin` image sequences in Release with fresh resolver history each round.
+Parsing is outside timing; timing includes resolver setup/teardown and checksum
+accumulation as well as resolution. It is a full-sequence comparison, not a decode-
+only or live-workload measurement. Existing golden/replay tests remain the image-
+correctness oracle. No decoder optimization is included in this checkpoint.
+
+## Per-codec automated checkpoint
+
+All 461 package and 214 hosted tests pass. The per-codec pair regression uses an
+advancing injected clock to ensure aggregate/category durations share a single
+observation. Real-image replay covers timing-count agreement and existing pixel
+oracles; malformed MJPEGs are followed by a successfully rendered valid frame.
+The first Release fixture benchmark (before any decoder changes) resolved 7,810
+images from glz.bin in 0.09524 seconds and 7,610 from auto-glz.bin in 0.08992
+seconds. Those are full-sequence costs from one local run, not portable performance
+thresholds or live-run estimates. Existing QUIC desktop throughput printed about
+49 Mpixel/s in the same benchmark invocation. Build/review and live-report status
+are recorded in the local build receipt; installed Phase 6 remains unchanged.

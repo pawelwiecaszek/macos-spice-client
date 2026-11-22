@@ -3,7 +3,7 @@ import Synchronization
 /// Opt-in, bounded graphics aggregates. Never retains guest content or identifiers.
 public final class GraphicsMeasurements: Sendable {
     public enum Stage: String, CaseIterable, Sendable {
-        case displayDispatch, imageResolve, canvasMutation
+        case displayDispatch, imageResolve, quicResolve, glzResolve, otherImageResolve, canvasMutation
         case videoDecode, canvasCopy, dirtyCrop, handoff, textureUpload, drawableWait
         case encodeSubmit, gpuExecution, presentationLatency, presentationInterval, submissionInterval
     }
@@ -13,6 +13,7 @@ public final class GraphicsMeasurements: Sendable {
         case imageResolveAttempts, imageResolveFailures, imageBitmap, imageQUIC, imageLZ
         case imageGLZ, imageZlibGLZ, imageJPEG, imageJPEGAlpha, imageLZ4, imageCache, imageSurface
         case drawFillMessages, drawCopyMessages, drawOtherMessages
+        case mjpegEmptyFailures, mjpegImageFailures, mjpegRenderFailures, mjpegSizeFailures, mjpegOtherFailures
         case streamFrames, compressedBytes, codecMJPEGFrames, codecH264Frames, codecH265Frames
         case codecOtherFrames, decodedFrames, keyframeWaits, decodeFailures, videoCanvasCommits
         case late, superseded, farFuture, pressure, backwards, updates, updateBytes, creditMisses
@@ -67,7 +68,7 @@ public final class GraphicsMeasurements: Sendable {
         public let maxPendingPixels: Int
 
         public func report() -> String {
-            var lines = ["Graphics measurements v2 (content-free)",
+            var lines = ["Graphics measurements v3 (content-free)",
                          "active: \(active)", "elapsedSeconds: \(elapsedSeconds)"]
             for counter in Counter.allCases { lines.append("\(counter.rawValue): \(counters[counter, default: 0])") }
             for stage in Stage.allCases {
@@ -127,6 +128,14 @@ public final class GraphicsMeasurements: Sendable {
     public func record(_ stage: Stage, since mark: Mark?) {
         guard let mark else { return }
         record(stage, seconds: Self.seconds(mark.instant.duration(to: now())), using: mark)
+    }
+
+    /// Capture elapsed time once so overlapping aggregate/category samples match.
+    public func record(_ stage: Stage, and category: Stage, since mark: Mark?) {
+        guard let mark else { return }
+        let elapsed = Self.seconds(mark.instant.duration(to: now()))
+        record(stage, seconds: elapsed, using: mark)
+        if category != stage { record(category, seconds: elapsed, using: mark) }
     }
 
     public func record(_ stage: Stage, seconds: Double, using mark: Mark?) {

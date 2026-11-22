@@ -51,6 +51,17 @@ extension DisplayChannel {
         streams[create.streamID] = stream
     }
 
+    /// Fixed local categories only; never retains compressed bytes or error strings.
+    static func mjpegFailure(_ error: CodecError, empty: Bool) -> GraphicsMeasurements.Counter {
+        if empty { return .mjpegEmptyFailures }
+        switch error {
+        case .tooLarge: return .mjpegSizeFailures
+        case .corrupt("jpeg"): return .mjpegImageFailures
+        case .corrupt("jpeg render"): return .mjpegRenderFailures
+        default: return .mjpegOtherFailures
+        }
+    }
+
     func activateVideoReport(_ activate: StreamActivateReport) {
         guard clock?.now != nil, var stream = streams[activate.streamID] else { return }
         videoReportGeneration &+= 1
@@ -82,7 +93,11 @@ extension DisplayChannel {
         switch stream.create.codec {
         case .mjpeg:
             #if canImport(ImageIO)
-            do { decoded = try JPEGDecoder.decode(data.data) } catch { decodeFailed = true }
+            do { decoded = try JPEGDecoder.decode(data.data) }
+            catch {
+                decodeFailed = true
+                measurements?.increment(Self.mjpegFailure(error, empty: data.data.isEmpty), using: mark)
+            }
             #endif
             break
         case .h264, .h265:

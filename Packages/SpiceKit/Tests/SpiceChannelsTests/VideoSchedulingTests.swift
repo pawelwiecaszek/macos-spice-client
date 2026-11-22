@@ -174,6 +174,27 @@ struct VideoSchedulingTests {
         await fixture.close()
     }
 
+    @Test func mjpegFailuresAreCategorizedAndFollowingValidFramesStillRender() async throws {
+        let measurements = GraphicsMeasurements()
+        let fixture = try await makeFixture(clock: nil, measurements: measurements)
+        measurements.start()
+        try await fixture.server.send(data([], time: 1).encode()
+            + data([1, 2, 3, 4], time: 2).encode()
+            + data(try redJPEG(), time: 3).encode())
+        _ = try await fixture.barrier()
+        let snapshot = measurements.snapshot()
+        #expect(snapshot.counters[.mjpegEmptyFailures] == 1)
+        #expect(snapshot.counters[.mjpegImageFailures] == 1)
+        #expect(snapshot.counters[.decodeFailures] == 2)
+        #expect(snapshot.counters[.decodedFrames] == 1)
+        #expect(snapshot.counters[.videoCanvasCommits] == 1)
+        #expect(await fixture.display.primarySurface()?[0, 0] != 0xFF000000)
+        #expect(DisplayChannel.mjpegFailure(.tooLarge(width: 1, height: 1), empty: false) == .mjpegSizeFailures)
+        #expect(DisplayChannel.mjpegFailure(.corrupt("jpeg render"), empty: false) == .mjpegRenderFailures)
+        #expect(DisplayChannel.mjpegFailure(.truncated, empty: false) == .mjpegOtherFailures)
+        await fixture.close()
+    }
+
     private func makeFixture(clock: MultimediaClock?, codec: VideoCodecType = .mjpeg,
                              measurements: GraphicsMeasurements? = nil) async throws -> Fixture {
         let (client,server) = await MemoryByteStream.pair()

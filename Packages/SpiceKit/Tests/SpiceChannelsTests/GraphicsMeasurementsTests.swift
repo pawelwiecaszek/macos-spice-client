@@ -22,6 +22,24 @@ struct GraphicsMeasurementsTests {
         #expect(first.snapshot().counters.isEmpty)
     }
 
+    @Test func pairedTimingSamplesShareOneElapsedObservation() {
+        let clock = Mutex(ContinuousClock.now)
+        let capture = GraphicsMeasurements(now: {
+            clock.withLock { value in
+                defer { value = value.advanced(by: .milliseconds(1)) }
+                return value
+            }
+        })
+        capture.start()
+        let mark = capture.begin()
+        capture.record(.imageResolve, and: .glzResolve, since: mark)
+        let result = capture.snapshot()
+        #expect(result.timings[.imageResolve]?.totalNanoseconds == result.timings[.glzResolve]?.totalNanoseconds)
+        #expect(result.timings[.imageResolve]?.count == 1)
+        capture.record(.imageResolve, and: .imageResolve, since: mark)
+        #expect(capture.snapshot().timings[.imageResolve]?.count == 2)
+    }
+
     @Test func timingBoundsAndSaturation() {
         let capture = GraphicsMeasurements()
         capture.start()
