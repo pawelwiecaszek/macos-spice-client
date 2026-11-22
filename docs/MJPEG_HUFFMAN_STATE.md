@@ -68,3 +68,25 @@ probe tests cover slices, malformed lengths and both fill/segment budget paths;
 the channel test covers successful reuse and stream-ID replacement isolation.
 Live recovery remains pending. Installed Phase 6 is unchanged, and this slice has
 not been published.
+
+## Live decoding evidence (2026-11-22)
+
+On build `e66e380`, the user's v5 capture covered 89.4505 seconds: all 4,737 MJPEG
+arrivals decoded and committed, with zero decode failures. Of these, 4,621 used
+verified same-stream Huffman tables. This counter reports successful cached-table
+use, not an extra native decode attempt; no raw live frame was retained for a
+control. The previous recurring ImageIO rejection did not occur in this capture.
+The deployed encoder/library version is still unverified.
+
+No drawing dispatch, image-resolution, drawable/setup or GPU failures were counted;
+all 10,184 submitted command buffers completed. Four unavailable presentation
+timestamps remain unknown outcomes, not demonstrated drops. Maximum pending
+video pixels were 3,062,400, within the existing 64M-pixel pending budget. The
+4,737 frames occupied approximately 53 stream frames/second in aggregate; that
+is not one video's measured FPS or a promise of physical display cadence.
+
+The workload also resolved 625,025 ordinary images. Codec mix/tile sizes vary,
+so this capture is not an end-to-end CPU improvement measurement. Automated
+checks remain 476 package and 214 hosted tests plus reviewed signed Release build.
+User confirmation of visible playback/audio/input is pending. Installed Phase 6
+remains unchanged, and no C6 PR has been published by this checkpoint.
