@@ -259,3 +259,9 @@ Swift-warnings-as-errors Release build and signature verification. Independent
 review approved the bounded diagnostics and capture/lifecycle gates. Live failure
 classification is still pending. QUIC's accepted row-access optimization remains
 included; no JPEG decode policy or installed application changed.
+
+The v4 capture exercised no MJPEG stream frames, so it did not narrow that
+rejection. Its GLZ-heavy drawing workload motivated a controlled
+[GLZ dictionary-index experiment](GLZ_WINDOW_INDEX.md), with a positive synthetic
+result and live validation still pending. Start capture before playback startup
+to include any initial stream offers in the next diagnostic run.

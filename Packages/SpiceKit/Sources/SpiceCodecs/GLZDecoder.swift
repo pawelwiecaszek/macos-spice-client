@@ -13,6 +13,8 @@ public struct GLZDecoder: Sendable {
     /// Decoded images kept for cross-image references, in stream order (32-bit pixels).
     private var window: [UInt64: [UInt32]] = [:]
     private var windowPixels = 0
+    /// One ID per retained image, ordered for head/budget eviction.
+    private var orderedIDs: [UInt64] = []
     /// Upper bound for the window (the server's dictionary is sized from what the client
     /// announced in DISPLAY_INIT; this only guards against a misbehaving server).
     public let maxWindowPixels: Int
@@ -29,6 +31,7 @@ public struct GLZDecoder: Sendable {
     public mutating func reset() {
         window.removeAll()
         windowPixels = 0
+        orderedIDs.removeAll()
     }
 
     private enum Kind {
@@ -160,17 +163,46 @@ public struct GLZDecoder: Sendable {
     /// Stores the image and drops those that left the encoder's window.
     private mutating func remember(_ pixels: [UInt32], id: UInt64, headDistance: UInt64) {
         if let old = window[id] { windowPixels -= old.count }
+        else { insertID(id) }
         window[id] = pixels
         windowPixels += pixels.count
         if headDistance <= id {
             let oldest = id - headDistance
-            for key in window.keys where key < oldest {
+            while let key = orderedIDs.first, key < oldest {
+                removeMinimumID()
                 windowPixels -= window.removeValue(forKey: key)?.count ?? 0
             }
         }
         // Safety net against a misbehaving server: forget the oldest images.
-        while windowPixels > maxWindowPixels, let oldestKey = window.keys.min(), oldestKey != id {
+        while windowPixels > maxWindowPixels, let oldestKey = orderedIDs.first, oldestKey != id {
+            removeMinimumID()
             windowPixels -= window.removeValue(forKey: oldestKey)?.count ?? 0
+        }
+    }
+
+    private mutating func insertID(_ id: UInt64) {
+        orderedIDs.append(id)
+        var child = orderedIDs.count - 1
+        while child > 0 {
+            let parent = (child - 1) / 2
+            guard orderedIDs[child] < orderedIDs[parent] else { break }
+            orderedIDs.swapAt(child, parent)
+            child = parent
+        }
+    }
+
+    private mutating func removeMinimumID() {
+        let last = orderedIDs.removeLast()
+        guard !orderedIDs.isEmpty else { return }
+        orderedIDs[0] = last
+        var parent = 0
+        while parent < orderedIDs.count / 2 {
+            let left = parent * 2 + 1
+            let right = left + 1
+            let child = right < orderedIDs.count && orderedIDs[right] < orderedIDs[left] ? right : left
+            guard orderedIDs[child] < orderedIDs[parent] else { break }
+            orderedIDs.swapAt(child, parent)
+            parent = child
         }
     }
 
