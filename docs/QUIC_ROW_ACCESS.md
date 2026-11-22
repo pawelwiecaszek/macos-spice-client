@@ -75,3 +75,28 @@ iteration count are required; the benchmark excludes input word conversion and
 Decoder teardown, and its per-iteration clock observations have overhead. The
 three-second CPU sample was taken from the fixture-testing helper, not the live
 client. Stack attribution from that fixture supports the local experiment only.
+
+## Live functional acceptance (2026-11-22)
+
+On build `15a25fb`, the user reported no freezing, visual corruption, audio
+interruption or input problems. The 106.0748-second native capture resolved
+636,901 images (192,394 QUIC / 444,483 GLZ / 24 LZ), with no image-resolution,
+dispatch or GPU failures. QUIC resolution totaled 25.9700 seconds and GLZ 36.8733
+seconds. Those elapsed totals overlap dispatch and are not CPU attribution.
+
+The separate 60.0076-second process subset used 55.62 CPU seconds (92.6883% of
+one core), with mean RSS 326,953.70 KiB and sampled maximum 333,040 KiB. The
+workload differs materially from earlier captures: the preceding v3 run resolved
+209,709 images, and tile sizes were not controlled. These runs do not establish
+an end-to-end speedup or CPU regression. Keep the fixture-supported optimization,
+with functional acceptance limited to the tested deployment.
+
+MJPEG rejection persists: 78 ImageIO source/image rejections out of 157 arrivals;
+79 frames decoded. No empty-payload, size or render-context failures were counted.
+The root cause remains open. Five unavailable presentation timestamps and one
+callback outstanding at Stop are unknown outcomes, not established dropped frames.
+A maximum presentation interval of 1.632 seconds did not correspond to a user-
+reported visible freeze; the counters alone cannot distinguish idle from stall.
+All 464 package and 214 hosted tests, Release/signature checks and review passed
+before this live run. The installed Phase 6 bundle remains unchanged; C6 is not
+complete or published by this acceptance checkpoint.
