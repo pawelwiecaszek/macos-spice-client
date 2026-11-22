@@ -186,12 +186,50 @@ struct VideoSchedulingTests {
         #expect(snapshot.counters[.mjpegEmptyFailures] == 1)
         #expect(snapshot.counters[.mjpegImageFailures] == 1)
         #expect(snapshot.counters[.decodeFailures] == 2)
+        #expect(snapshot.counters[.mjpegFailurePlain] == 2)
+        #expect(snapshot.counters[.mjpegFailureSized] == nil)
+        #expect(snapshot.counters[.mjpegFailureMissingStart] == 2)
+        #expect(snapshot.counters[.mjpegFailureMissingEnd] == 2)
         #expect(snapshot.counters[.decodedFrames] == 1)
         #expect(snapshot.counters[.videoCanvasCommits] == 1)
         #expect(await fixture.display.primarySurface()?[0, 0] != 0xFF000000)
         #expect(DisplayChannel.mjpegFailure(.tooLarge(width: 1, height: 1), empty: false) == .mjpegSizeFailures)
         #expect(DisplayChannel.mjpegFailure(.corrupt("jpeg render"), empty: false) == .mjpegRenderFailures)
         #expect(DisplayChannel.mjpegFailure(.truncated, empty: false) == .mjpegOtherFailures)
+        await fixture.close()
+    }
+
+    @Test func jpegFailureDetailsRespectSliceBoundariesAndDoNotRetainPayload() throws {
+        let jpeg = try redJPEG()
+        let wrapped: [UInt8] = [1, 2, 3] + jpeg + [4, 5, 6]
+        let details = JPEGFailureDetails(inspecting: wrapped[3..<(3 + jpeg.count)])
+        #expect(details.hasStartMarker && details.hasEndMarker)
+        #expect(details.sourceExists && details.hasImage && details.sourceIsJPEG)
+        let missingEnd = JPEGFailureDetails(inspecting: wrapped[3..<(1 + jpeg.count)])
+        #expect(missingEnd.hasStartMarker && !missingEnd.hasEndMarker)
+        let empty = JPEGFailureDetails(inspecting: [UInt8]()[...])
+        #expect(!empty.hasStartMarker && !empty.hasEndMarker)
+        // ImageIO may create an empty/unknown source even for an empty buffer.
+        #expect(!empty.hasImage && empty.imageStatus == nil)
+        if !empty.sourceExists { #expect(empty.sourceStatus == nil) }
+    }
+
+    @Test func sizedFailureDiagnosticsRequireExplicitCapture() async throws {
+        let measurements = GraphicsMeasurements()
+        let fixture = try await makeFixture(clock: nil, measurements: measurements)
+        try await fixture.server.send(data([1, 2, 3], time: 1, sized: true).encode())
+        _ = try await fixture.barrier()
+        #expect(measurements.snapshot().counters.isEmpty)
+        measurements.start()
+        try await fixture.server.send(data([1, 2, 3], time: 2, sized: true).encode()
+            + data(try redJPEG(), time: 3, sized: true).encode())
+        _ = try await fixture.barrier()
+        let result = measurements.snapshot()
+        #expect(result.counters[.mjpegFailureSized] == 1)
+        #expect(result.counters[.mjpegFailurePlain] == nil)
+        #expect(result.counters[.decodeFailures] == 1)
+        #expect(result.counters[.decodedFrames] == 1)
+        #expect(await fixture.display.primarySurface()?[0, 0] != 0xFF000000)
         await fixture.close()
     }
 
@@ -221,9 +259,14 @@ struct VideoSchedulingTests {
         writer.writeU8(0)
         return .init(type: DisplayServerMessage.streamCreate.rawValue, payload: writer.bytes)
     }
-    private func data(_ bytes: [UInt8], time: UInt32, streamID: UInt32 = 1) -> SpiceMessage {
-        var writer = ByteWriter(); writer.writeU32(streamID); writer.writeU32(time); writer.writeU32(UInt32(bytes.count)); writer.writeBytes(bytes)
-        return .init(type: DisplayServerMessage.streamData.rawValue, payload: writer.bytes)
+    private func data(_ bytes: [UInt8], time: UInt32, streamID: UInt32 = 1, sized: Bool = false) -> SpiceMessage {
+        var writer = ByteWriter(); writer.writeU32(streamID); writer.writeU32(time)
+        if sized {
+            writer.writeU32(2); writer.writeU32(2)
+            for value: Int32 in [0, 0, 2, 2] { writer.writeI32(value) }
+        }
+        writer.writeU32(UInt32(bytes.count)); writer.writeBytes(bytes)
+        return .init(type: (sized ? DisplayServerMessage.streamDataSized : .streamData).rawValue, payload: writer.bytes)
     }
     private func redJPEG(green: Bool = false) throws -> [UInt8] {
         let pixels = Data(Array(repeating: [UInt8(green ? 0 : 255),green ? 255 : 0,0,255], count: 4).flatMap { $0 })

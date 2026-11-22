@@ -13,6 +13,12 @@ public final class GraphicsMeasurements: Sendable {
         case imageResolveAttempts, imageResolveFailures, imageBitmap, imageQUIC, imageLZ
         case imageGLZ, imageZlibGLZ, imageJPEG, imageJPEGAlpha, imageLZ4, imageCache, imageSurface
         case drawFillMessages, drawCopyMessages, drawOtherMessages
+        case mjpegFailureSized, mjpegFailurePlain, mjpegFailureMissingStart, mjpegFailureMissingEnd
+        case mjpegFailureSourceUnavailable, mjpegFailureNoImages, mjpegFailureSourceJPEG, mjpegFailureSourceOther
+        case mjpegSourceUnexpectedEOF, mjpegSourceInvalidData, mjpegSourceUnknownType, mjpegSourceReadingHeader
+        case mjpegSourceIncomplete, mjpegSourceComplete, mjpegSourceOther
+        case mjpegImageUnexpectedEOF, mjpegImageInvalidData, mjpegImageUnknownType, mjpegImageReadingHeader
+        case mjpegImageIncomplete, mjpegImageComplete, mjpegImageOther
         case mjpegEmptyFailures, mjpegImageFailures, mjpegRenderFailures, mjpegSizeFailures, mjpegOtherFailures
         case streamFrames, compressedBytes, codecMJPEGFrames, codecH264Frames, codecH265Frames
         case codecOtherFrames, decodedFrames, keyframeWaits, decodeFailures, videoCanvasCommits
@@ -68,7 +74,7 @@ public final class GraphicsMeasurements: Sendable {
         public let maxPendingPixels: Int
 
         public func report() -> String {
-            var lines = ["Graphics measurements v3 (content-free)",
+            var lines = ["Graphics measurements v4 (content-free)",
                          "active: \(active)", "elapsedSeconds: \(elapsedSeconds)"]
             for counter in Counter.allCases { lines.append("\(counter.rawValue): \(counters[counter, default: 0])") }
             for stage in Stage.allCases {

@@ -97,6 +97,10 @@ extension DisplayChannel {
             catch {
                 decodeFailed = true
                 measurements?.increment(Self.mjpegFailure(error, empty: data.data.isEmpty), using: mark)
+                if let measurements, let mark, measurements.isCurrent(mark) {
+                    recordJPEGFailureDetails(JPEGFailureDetails(inspecting: data.data),
+                                             sized: data.resize != nil, measurements: measurements, mark: mark)
+                }
             }
             #endif
             break

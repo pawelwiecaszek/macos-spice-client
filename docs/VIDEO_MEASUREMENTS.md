@@ -217,3 +217,45 @@ are recorded in the local build receipt; installed Phase 6 remains unchanged.
 The v3 live capture and subsequent fixture profiling now support a bounded
 [QUIC row-access optimization experiment](QUIC_ROW_ACCESS.md). Its fixture result
 is positive; live improvement and the recurring MJPEG rejection remain unverified.
+
+## Failure-only MJPEG details
+
+Report v4 retains v3 measurements and adds fixed JPEG diagnostic counters for
+already-rejected frames during explicit capture. This is a diagnostic extension,
+not a JPEG fallback or a repair of the recurring live rejection. Capture-off
+failures keep the original path without the extra metadata inspection.
+
+Only after failure, source metadata is inspected without attempting image creation
+again: ordinary/sized route; JPEG SOI/EOI boundary marker presence; source-present,
+image-present, JPEG-versus-other/unknown source type; and fixed source/image status
+categories. No compressed bytes, CGImageSource, metadata dictionaries, raw type
+strings or images survive inspection. Source status and index status are separate;
+index status is read only if image count is positive. The probe adds failure-path
+work, so v4 videoDecode timing includes that inspection while capture is enabled.
+
+Marker presence does not prove JPEG validity; missing EOI at the exact buffer end
+can also reflect trailing data. Source/image 'complete' is not proof of successful
+image creation. 'Unexpected EOF' does not identify whether framing, sender output
+or decoder compatibility caused it. ImageIO's nil image contract itself does not
+supply a complete cause taxonomy. No wire-layout, decoder, retry, fallback, protocol
+report or accepted-frame behavior is changed.
+
+Official Apple API contracts checked 2026-11-22:
+[image creation](https://developer.apple.com/documentation/imageio/cgimagesourcecreateimageatindex(_:_:_:)),
+[source status](https://developer.apple.com/documentation/imageio/cgimagesourcegetstatus(_:)),
+[image status](https://developer.apple.com/documentation/imageio/cgimagesourcegetstatusatindex(_:_:)),
+[image count](https://developer.apple.com/documentation/imageio/cgimagesourcegetcount(_:)),
+[source type](https://developer.apple.com/documentation/imageio/cgimagesourcegettype(_:)).
+
+For the next failure investigation, capture 30 seconds of the same video, stop,
+and copy the report. A second CPU sample is unnecessary for this diagnostic step.
+Read the failure route/markers/statuses together; neither source existence nor a
+'complete' status independently proves a valid frame. ImageIO can create an
+unknown source even from empty input. The empty/invalid/sized-then-valid regressions
+verify that rejected frames do not prevent subsequent valid frames from rendering.
+
+The failure-details checkpoint passes all 466 package and 214 hosted tests,
+Swift-warnings-as-errors Release build and signature verification. Independent
+review approved the bounded diagnostics and capture/lifecycle gates. Live failure
+classification is still pending. QUIC's accepted row-access optimization remains
+included; no JPEG decode policy or installed application changed.
