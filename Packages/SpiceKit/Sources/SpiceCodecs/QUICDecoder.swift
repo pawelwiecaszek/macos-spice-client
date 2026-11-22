@@ -288,7 +288,8 @@ public enum QUICDecoder {
 
         /// Decodes pixel `i`: first row predicts from the left; later rows from left/above.
         @inline(__always)
-        private func decodePixel(_ i: Int, first: Bool, channels: Range<Int>) throws(CodecError) {
+        private func decodePixel(_ i: Int, first: Bool, channels: Range<Int>,
+                                 current: UnsafeMutablePointer<UInt8>, previous: UnsafeMutablePointer<UInt8>) throws(CodecError) {
             for c in channels {
                 let res = residuals + c * (width + 1)
                 let cur = current + c * width
@@ -316,7 +317,8 @@ public enum QUICDecoder {
 
         /// Run prediction: the row above repeats at `i` and the current row repeated twice.
         @inline(__always)
-        private func shouldStartRun(at i: Int, runIndex: Int, channels: Range<Int>) -> Bool {
+        private func shouldStartRun(at i: Int, runIndex: Int, channels: Range<Int>,
+                                    current: UnsafeMutablePointer<UInt8>, previous: UnsafeMutablePointer<UInt8>) -> Bool {
             samePixel(previous, i - 1, previous, i, channels: channels)
                 && runIndex != i && i > 2
                 && samePixel(current, i - 1, current, i - 2, channels: channels)
@@ -324,12 +326,15 @@ public enum QUICDecoder {
 
         private func segment(first: Bool, channels: Range<Int>, state: inout QUICCommonState,
                              start: Int, end: Int) throws(CodecError) {
+            // These buffers swap only after the complete row, never within a segment.
+            // Snapshot once instead of reading mutable class properties per pixel.
+            let current = current, previous = previous
             let waitMask = lowBitsMask(state.waitMaskIndex)
             var i = start
             var stop: Int
             var runIndex = 0
             if i == 0 {
-                try decodePixel(0, first: first, channels: channels)
+                try decodePixel(0, first: first, channels: channels, current: current, previous: previous)
                 if state.waitCount > 0 {
                     state.waitCount -= 1
                 } else {
@@ -347,11 +352,11 @@ public enum QUICDecoder {
                 var runRequested = false
                 scan: while stop < end {
                     while i <= stop {
-                        if allowRuns, shouldStartRun(at: i, runIndex: runIndex, channels: channels) {
+                        if allowRuns, shouldStartRun(at: i, runIndex: runIndex, channels: channels, current: current, previous: previous) {
                             runRequested = true
                             break scan
                         }
-                        try decodePixel(i, first: first, channels: channels)
+                        try decodePixel(i, first: first, channels: channels, current: current, previous: previous)
                         i += 1
                     }
                     updateModel(channels: channels, index: stop + 1, trigger: state.trigger)
@@ -359,11 +364,11 @@ public enum QUICDecoder {
                 }
                 if !runRequested {
                     while i < end {
-                        if allowRuns, shouldStartRun(at: i, runIndex: runIndex, channels: channels) {
+                        if allowRuns, shouldStartRun(at: i, runIndex: runIndex, channels: channels, current: current, previous: previous) {
                             runRequested = true
                             break
                         }
-                        try decodePixel(i, first: first, channels: channels)
+                        try decodePixel(i, first: first, channels: channels, current: current, previous: previous)
                         i += 1
                     }
                 }

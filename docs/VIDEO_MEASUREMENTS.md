@@ -213,3 +213,7 @@ seconds. Those are full-sequence costs from one local run, not portable performa
 thresholds or live-run estimates. Existing QUIC desktop throughput printed about
 49 Mpixel/s in the same benchmark invocation. Build/review and live-report status
 are recorded in the local build receipt; installed Phase 6 remains unchanged.
+
+The v3 live capture and subsequent fixture profiling now support a bounded
+[QUIC row-access optimization experiment](QUIC_ROW_ACCESS.md). Its fixture result
+is positive; live improvement and the recurring MJPEG rejection remain unverified.
