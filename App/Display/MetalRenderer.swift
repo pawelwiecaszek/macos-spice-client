@@ -28,6 +28,8 @@ final class MetalRenderer {
     private let presentationTiming = GraphicsPresentationTiming()
     private var previousSubmission: GraphicsMeasurements.Mark?
 
+    private(set) var surfaceAccess: SurfaceTextureAccess?
+    private var ownsSurface = true
     private(set) var surfaceTexture: (any MTLTexture)?
     private(set) var surfaceSize: (width: Int, height: Int) = (0, 0)
     /// Surface-pixel crop for one head. Nil presents the full surface; an invalid
@@ -118,17 +120,22 @@ final class MetalRenderer {
     // MARK: Surface updates
 
     func createSurface(width: Int, height: Int) {
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        ownsSurface = true
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
         descriptor.usage = .shaderRead
         descriptor.storageMode = .shared
         surfaceTexture = device.makeTexture(descriptor: descriptor)
+        surfaceAccess = surfaceTexture.map { _ in SurfaceTextureAccess() }
         surfaceTexture?.label = "Primary surface \(width)x\(height)"
         surfaceSize = (width, height)
         needsDisplay = true
     }
 
     func destroySurface() {
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        surfaceAccess = nil
         surfaceTexture = nil
         surfaceSize = (0, 0)
         needsDisplay = true
@@ -141,18 +148,27 @@ final class MetalRenderer {
             destroySurface()
             return
         }
+        if self === renderer { return }
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        ownsSurface = false
         surfaceTexture = renderer.surfaceTexture
+        surfaceAccess = renderer.surfaceAccess
         surfaceSize = renderer.surfaceSize
         measurements = renderer.measurements
         needsDisplay = true
     }
 
-    func apply(_ update: SurfaceUpdate) {
-        guard let texture = surfaceTexture else { return }
+    func apply(_ update: SurfaceUpdate) async {
+        guard let texture = surfaceTexture, let access = surfaceAccess else { return }
         let rect = update.rect
         guard rect.left >= 0, rect.top >= 0, Int(rect.right) <= texture.width, Int(rect.bottom) <= texture.height,
               update.pixels.count == rect.width * rect.height else { return }
         let measurements = measurements
+        let waitMark = measurements?.begin()
+        guard let upload = await access.beginWrite() else { return }
+        defer { upload.finish() }
+        guard !Task.isCancelled, !access.snapshot().retired, surfaceTexture === texture, surfaceAccess === access else { return }
+        measurements?.record(.textureOwnershipWait, since: waitMark)
         measurements?.record(.handoff, since: update.measurement)
         update.pixels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
@@ -234,6 +250,18 @@ final class MetalRenderer {
             measurements?.increment(.drawSetupFailures, using: mark)
             return
         }
+        let sampledTexture = surfaceTexture
+        let sampledSource = resolvedSourceRect
+        let surfaceRead: SurfaceTextureAccess.ReadLease?
+        if sampledTexture != nil, sampledSource != nil {
+            guard let access = surfaceAccess, let read = access.tryBeginRead() else {
+                measurements?.increment(.textureReadDeferrals, using: mark)
+                return
+            }
+            surfaceRead = read
+        } else { surfaceRead = nil }
+        var submitted = false
+        defer { if !submitted { surfaceRead?.finish() } }
         needsDisplay = false
         commandBuffer.label = "Present frame"
 
@@ -248,7 +276,7 @@ final class MetalRenderer {
         }
         encoder.label = "Surface pass"
 
-        if let texture = surfaceTexture, let source = resolvedSourceRect {
+        if let texture = sampledTexture, let source = sampledSource {
             let frame = surfaceFrame(in: size)
             var quad = uniforms(for: frame, in: size)
             quad.uvScale = SIMD2(Float(source.width / CGFloat(texture.width)), Float(source.height / CGFloat(texture.height)))
@@ -284,6 +312,9 @@ final class MetalRenderer {
             }
         }
         encoder.endEncoding()
+        // CPU texture replacement must wait for every head's GPU reader, even
+        // when diagnostics are disabled or the command buffer ends with an error.
+        if let surfaceRead { commandBuffer.addCompletedHandler { _ in surfaceRead.finish() } }
         if let measurements, let mark {
             let presentationTiming = presentationTiming
             let submittedAt = CACurrentMediaTime()
@@ -304,6 +335,7 @@ final class MetalRenderer {
             }
         }
         commandBuffer.present(drawable)
+        submitted = true
         commandBuffer.commit()
         measurements?.record(.encodeSubmit, since: encodeMark)
         measurements?.increment(.submissions, using: mark)

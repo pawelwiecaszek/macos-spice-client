@@ -124,13 +124,13 @@ final class SessionController: RemoteDisplayViewDelegate {
             for await event in session.events { self?.handle(event) }
         })
         tasks.append(Task { [weak self] in
-            for await event in session.displayEvents { self?.handle(event) }
+            for await event in session.displayEvents { await self?.handle(event) }
         })
         tasks.append(Task { [weak self] in
             for await event in session.cursorEvents { self?.handle(event) }
         })
         tasks.append(Task { [weak self] in
-            for await event in session.secondaryDisplayEvents { self?.handle(event) }
+            for await event in session.secondaryDisplayEvents { await self?.handle(event) }
         })
         usb.start()
         smartcard.start()
@@ -464,21 +464,25 @@ final class SessionController: RemoteDisplayViewDelegate {
         }
     }
 
-    func handle(_ event: DisplayEvent) {
+    func handle(_ event: DisplayEvent) async {
         defer { if case .update = event { session.displayCredit.consumed() } }
-        displays?.handle(event, channel: 0)
+        guard !isStopped else { return }
+        await displays?.handle(event, channel: 0)
+        guard !isStopped else { return }
         if case .update = event { } else { resizeTask?.cancel() }
         if case .primarySurfaceCreated = event { scheduleGuestResize() }
     }
 
-    func handle(_ event: SecondaryDisplayEvent) {
+    func handle(_ event: SecondaryDisplayEvent) async {
         let id = event.display
         defer {
             if case .update = event.event, Int(id) >= 1, Int(id) <= session.secondaryDisplayCredits.count {
                 session.secondaryDisplayCredits[Int(id) - 1].consumed()
             }
         }
-        displays?.handle(event.event, channel: id)
+        guard !isStopped else { return }
+        await displays?.handle(event.event, channel: id)
+        guard !isStopped else { return }
         if case .update = event.event { } else { resizeTask?.cancel() }
         if case .primarySurfaceCreated = event.event { scheduleGuestResize() }
     }

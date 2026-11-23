@@ -287,3 +287,10 @@ or guessing tables. A fresh stream must establish verified tables itself. No
 standalone JPEG, JPEG_ALPHA or image-resolution behavior changes. Report
 mjpegRecoveredFrames counts only successful frames decoded using verified
 same-stream Huffman tables; live acceptance remains required.
+
+The video-block regression persists after the packet-local destination correction.
+User comparison places the issue only in the VDI, and pausing aligns the image.
+A separate [shared-texture ownership fix](GPU_TEXTURE_OWNERSHIP.md) now orders CPU
+uploads against every head's GPU readers, with async backpressure and lifecycle
+coverage. Report v7 adds ownership-wait timing and read deferrals. Live acceptance
+remains pending; zero decode failures still cannot establish correct presentation.

@@ -52,13 +52,13 @@ struct MonitorLayoutTests {
         #expect(extraChannel.usesFallback && extraChannel.heads.first?.inputID == 1)
     }
 
-    @Test func headWindowsShareOneUploadTextureAndPointerCoordinatesRemainHeadLocal() throws {
+    @Test func headWindowsShareOneUploadTextureAndPointerCoordinatesRemainHeadLocal() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 7, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 7, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
         let secondary = try #require(displays.windows[.init(channel: 0, head: 1)])
         let texture = try #require(primary.renderer.surfaceTexture)
         #expect(secondary.view.renderer.surfaceTexture === texture)
@@ -67,7 +67,7 @@ struct MonitorLayoutTests {
         #expect(primary.displayID == 0 && secondary.view.displayID == 1)
 
         // A nonzero surface update is uploaded into the shared owner texture.
-        controller.handle(.update(SurfaceUpdate(surfaceID: 7, rect: Rect(x: 5, y: 1, width: 1, height: 1),
+        await controller.handle(.update(SurfaceUpdate(surfaceID: 7, rect: Rect(x: 5, y: 1, width: 1, height: 1),
                                                pixels: [0xFF12_3456])))
         var pixel: UInt32 = 0
         withUnsafeMutableBytes(of: &pixel) {
@@ -87,66 +87,66 @@ struct MonitorLayoutTests {
         #expect(edge.x == 3 && edge.y == 3)
     }
 
-    @Test func unplugClosesOnlyTheRemovedHeadAndRetainsPrimaryIdentity() throws {
+    @Test func unplugClosesOnlyTheRemovedHeadAndRetainsPrimaryIdentity() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         let secondary = try #require(displays.windows[.init(channel: 0, head: 1)])
         #expect(secondary.window.isVisible)
-        controller.handle(.monitorsConfig([head(0)]))
+        await controller.handle(.monitorsConfig([head(0)]))
         #expect(displays.windows.isEmpty && !secondary.window.isVisible)
         #expect(controller.displayView === primary && primary.displayID == 0)
         #expect(primary.renderer.presentationSize == CGSize(width: 4, height: 4))
     }
 
-    @Test func configurationBeforeSurfaceCreationIsRetainedAndDisabledConfigurationBlanksViews() throws {
+    @Test func configurationBeforeSurfaceCreationIsRetainedAndDisabledConfigurationBlanksViews() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         #expect(displays.windows.isEmpty)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
         #expect(displays.windows.count == 1)
-        controller.handle(.monitorsConfig([head(0, width: 0), head(1, height: 0)]))
+        await controller.handle(.monitorsConfig([head(0, width: 0), head(1, height: 0)]))
         #expect(displays.windows.isEmpty)
         #expect(primary.renderer.resolvedSourceRect == nil && primary.renderer.presentationSize == .zero)
         #expect(primary.guestPoint(for: .zero) == nil)
     }
 
-    @Test func destroyedSurfacesAndStoppedCoordinatorsRejectLateHandoffs() throws {
+    @Test func destroyedSurfacesAndStoppedCoordinatorsRejectLateHandoffs() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 7, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 7, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
         let secondary = try #require(displays.windows[.init(channel: 0, head: 1)])
-        controller.handle(.primarySurfaceDestroyed(surfaceID: 7))
-        controller.handle(.update(SurfaceUpdate(surfaceID: 7, rect: Rect(x: 0, y: 0, width: 1, height: 1), pixels: [1])))
-        controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
+        await controller.handle(.primarySurfaceDestroyed(surfaceID: 7))
+        await controller.handle(.update(SurfaceUpdate(surfaceID: 7, rect: Rect(x: 0, y: 0, width: 1, height: 1), pixels: [1])))
+        await controller.handle(.monitorsConfig([head(0, surface: 7), head(1, surface: 7, x: 4)]))
         #expect(primary.renderer.surfaceTexture == nil && displays.windows.isEmpty && !secondary.window.isVisible)
         displays.stop()
-        controller.handle(.primarySurfaceCreated(surfaceID: 8, width: 8, height: 4))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 8, width: 8, height: 4))
         #expect(primary.renderer.surfaceTexture == nil && displays.windows.isEmpty)
     }
 
-    @Test func unsupportedMetadataFallsBackWithoutExtraWindowsAndSecondaryChannelsStayIndependent() throws {
+    @Test func unsupportedMetadataFallsBackWithoutExtraWindowsAndSecondaryChannelsStayIndependent() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, surface: 9, x: 4)]))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, surface: 9, x: 4)]))
         #expect(displays.windows.isEmpty && primary.renderer.sourceRect == nil)
         #expect(!primary.acceptsGuestInput)
         #expect(controller.displayNotice != nil)
         #expect(primary.renderer.presentationSize == CGSize(width: 8, height: 4))
-        displays.handle(.monitorsConfig([head(0, x: 1920)]), channel: 1)
-        displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
+        await displays.handle(.monitorsConfig([head(0, x: 1920)]), channel: 1)
+        await displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
         let secondary = try #require(displays.windows[.init(channel: 1, head: 0)])
         #expect(secondary.view.displayID == 1)
         #expect(secondary.view.renderer.surfaceTexture !== primary.renderer.surfaceTexture)
@@ -154,41 +154,41 @@ struct MonitorLayoutTests {
         // A hidden/closed channel must not disappear from a whole-set resize.
         // The primary invalid layout already blocks resize; restore its legacy
         // single-head mapping before checking the closed secondary case.
-        controller.handle(.monitorsConfig([head(0, width: 8)]))
+        await controller.handle(.monitorsConfig([head(0, width: 8)]))
         secondary.window.close()
-        displays.handle(.primarySurfaceDestroyed(surfaceID: 0), channel: 1)
+        await displays.handle(.primarySurfaceDestroyed(surfaceID: 0), channel: 1)
         #expect(displays.windows.isEmpty && primary.renderer.surfaceTexture != nil)
     }
 
-    @Test func closingAndReofferingAHeadCreatesANewRenderingView() throws {
+    @Test func closingAndReofferingAHeadCreatesANewRenderingView() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
         let heads = [head(0), head(1, x: 4)]
-        controller.handle(.monitorsConfig(heads))
+        await controller.handle(.monitorsConfig(heads))
         let old = try #require(displays.windows[.init(channel: 0, head: 1)])
         old.window.close()
         #expect(old.wasClosed)
-        controller.handle(.monitorsConfig(heads))
+        await controller.handle(.monitorsConfig(heads))
         let replacement = try #require(displays.windows[.init(channel: 0, head: 1)])
         #expect(replacement !== old && replacement.view !== old.view)
         #expect(replacement.window.isVisible && !replacement.wasClosed)
     }
 
-    @Test func ambiguousMixedChannelIDsBlockOnlyAmbiguousInput() throws {
+    @Test func ambiguousMixedChannelIDsBlockOnlyAmbiguousInput() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
-        displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
         let shared = try #require(displays.windows[.init(channel: 0, head: 1)])
         let separate = try #require(displays.windows[.init(channel: 1, head: 0)])
         #expect(!shared.view.acceptsGuestInput && !separate.view.acceptsGuestInput)
         #expect(controller.displayView?.acceptsGuestInput == true)
         #expect(controller.displayNotice != nil)
-        displays.handle(.primarySurfaceDestroyed(surfaceID: 0), channel: 1)
+        await displays.handle(.primarySurfaceDestroyed(surfaceID: 0), channel: 1)
         #expect(shared.view.acceptsGuestInput && controller.displayNotice == nil)
     }
 

@@ -4,7 +4,7 @@ import Synchronization
 public final class GraphicsMeasurements: Sendable {
     public enum Stage: String, CaseIterable, Sendable {
         case displayDispatch, imageResolve, quicResolve, glzResolve, otherImageResolve, canvasMutation
-        case videoDecode, canvasCopy, dirtyCrop, handoff, textureUpload, drawableWait
+        case videoDecode, canvasCopy, dirtyCrop, handoff, textureOwnershipWait, textureUpload, drawableWait
         case encodeSubmit, gpuExecution, presentationLatency, presentationInterval, submissionInterval
     }
 
@@ -29,7 +29,7 @@ public final class GraphicsMeasurements: Sendable {
         case streamFrames, videoSizedFrames, compressedBytes, codecMJPEGFrames, codecH264Frames, codecH265Frames
         case codecOtherFrames, decodedFrames, keyframeWaits, decodeFailures, videoCanvasCommits
         case late, superseded, farFuture, pressure, backwards, updates, updateBytes, creditMisses
-        case uploadCount, uploadBytes, drawAttempts, noDrawable, drawSetupFailures, submissions
+        case uploadCount, uploadBytes, textureReadDeferrals, drawAttempts, noDrawable, drawSetupFailures, submissions
         case gpuCompleted, gpuFailed, gpuTimingUnavailable, presentationCallbacks
         case positivePresentations, presentationTimestampUnavailable, presentationOutOfOrder
     }
@@ -80,7 +80,7 @@ public final class GraphicsMeasurements: Sendable {
         public let maxPendingPixels: Int
 
         public func report() -> String {
-            var lines = ["Graphics measurements v6 (content-free)",
+            var lines = ["Graphics measurements v7 (content-free)",
                          "active: \(active)", "elapsedSeconds: \(elapsedSeconds)"]
             for counter in Counter.allCases { lines.append("\(counter.rawValue): \(counters[counter, default: 0])") }
             for stage in Stage.allCases {

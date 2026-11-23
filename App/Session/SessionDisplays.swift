@@ -39,7 +39,7 @@ final class SessionDisplays {
         resizeIntentAuthorization = resizeIntentAuthority.advance()
     }
 
-    func handle(_ event: DisplayEvent, channel: UInt8) {
+    func handle(_ event: DisplayEvent, channel: UInt8) async {
         guard !stopped, channel < SpiceSession.maxDisplays else { return }
         if case .update = event { } else { invalidateResizeIntent() }
         if sources[channel] == nil, let renderer = try? MetalRenderer(measurements: primary.renderer.measurements) { sources[channel] = Source(renderer: renderer) }
@@ -66,7 +66,8 @@ final class SessionDisplays {
             refreshInputAdmission()
         case .update(let update):
             guard update.surfaceID == source.surface else { return }
-            source.renderer.apply(update)
+            await source.renderer.apply(update)
+            guard !stopped, sources[channel] === source, source.surface == update.surfaceID else { return }
             for (key, window) in windows where key.channel == channel { window.view.renderer.setNeedsDisplay() }
         case .monitorsConfig(let heads):
             source.awaitingTopology = false
@@ -289,6 +290,8 @@ final class SessionDisplays {
     func stop() {
         stopped = true
         invalidateResizeIntent()
+        // Retire owners before clearing sources so suspended uploads can finish.
+        for source in sources.values { source.renderer.destroySurface() }
         for view in allViews { view.stop() }
         for window in windows.values { window.close() }
         windows.removeAll()

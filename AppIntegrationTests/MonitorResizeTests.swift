@@ -5,7 +5,7 @@ import Testing
 
 @MainActor
 struct MonitorResizeTests {
-    @Test func wholeSetResizePreservesClosedHeadsAndMovesTheirOrigins() throws {
+    @Test func wholeSetResizePreservesClosedHeadsAndMovesTheirOrigins() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
@@ -13,9 +13,9 @@ struct MonitorResizeTests {
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
         displays.expectChannels([0])
         displays.setMonitorConfigurationSupport(channel: 0, supported: true)
-        controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         let secondary = try #require(displays.windows[.init(channel: 0, head: 1)])
         secondary.window.close()
         let resized = try #require(displays.prepareResize(of: primary, width: 6, height: 4))
@@ -24,7 +24,7 @@ struct MonitorResizeTests {
                 "A shared-surface request must fit the combined canvas, not just each head")
     }
 
-    @Test func consecutiveWindowEditsMergeUntilTheServerPublishesANewLayout() throws {
+    @Test func consecutiveWindowEditsMergeUntilTheServerPublishesANewLayout() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
@@ -32,37 +32,37 @@ struct MonitorResizeTests {
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
         displays.expectChannels([0])
         displays.setMonitorConfigurationSupport(channel: 0, supported: true)
-        controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         let secondary = try #require(displays.windows[.init(channel: 0, head: 1)])
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) != nil)
         let merged = try #require(displays.prepareResize(of: secondary.view, width: 4, height: 6))
         #expect(merged.monitors == [monitor(0, width: 6), monitor(1, height: 6, x: 6)])
         let revision = displays.resizeRevision
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         #expect(displays.resizeRevision != revision)
         let fresh = try #require(displays.prepareResize(of: secondary.view, width: 4, height: 6))
         #expect(fresh.monitors == [monitor(0), monitor(1, height: 6, x: 4)])
     }
 
-    @Test func waitsForEveryDeclaredChannelAndKeepsLegacyChannelSlots() throws {
+    @Test func waitsForEveryDeclaredChannelAndKeepsLegacyChannelSlots() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
         let displays = try #require(controller.displays)
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
         displays.expectChannels([0, 1])
         displays.setMonitorConfigurationSupport(channel: 0, supported: false)
         displays.setMonitorConfigurationSupport(channel: 1, supported: false)
-        controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
+        await controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
         // Complete the primary metadata pair before testing the missing peer.
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
-        displays.handle(.topologyAuthorization(MonitorResizeAuthority().advance()), channel: 1)
-        displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
+        await displays.handle(.topologyAuthorization(MonitorResizeAuthority().advance()), channel: 1)
+        await displays.handle(.primarySurfaceCreated(surfaceID: 0, width: 4, height: 4), channel: 1)
         #expect(displays.prepareResize(of: primary, width: 6, height: 4)?.monitors ==
                 [monitor(0, width: 6), monitor(1, x: 6)])
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
@@ -70,7 +70,7 @@ struct MonitorResizeTests {
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
     }
 
-    @Test func disabledSparseIdentitySurvivesAndUnsafeMetadataRefusesResize() throws {
+    @Test func disabledSparseIdentitySurvivesAndUnsafeMetadataRefusesResize() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
@@ -78,18 +78,18 @@ struct MonitorResizeTests {
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
         displays.expectChannels([0])
         displays.setMonitorConfigurationSupport(channel: 0, supported: true)
-        controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
-        controller.handle(.monitorsConfig([head(0), head(1, width: 0, height: 0), head(2, x: 4)]))
+        await controller.handle(.topologyAuthorization(MonitorResizeAuthority().advance()))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.monitorsConfig([head(0), head(1, width: 0, height: 0), head(2, x: 4)]))
         let resized = try #require(displays.prepareResize(of: primary, width: 6, height: 4))
         #expect(resized.monitors == [monitor(0, width: 6), monitor(1, width: 0, height: 0), monitor(2, x: 6)])
-        controller.handle(.monitorsConfig([head(0), head(2, x: .max)]))
+        await controller.handle(.monitorsConfig([head(0), head(2, x: .max)]))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
         displays.stop()
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
     }
 
-    @Test func negotiatedMonitorSupportWaitsForInitialMetadataAndWireAuthorization() throws {
+    @Test func negotiatedMonitorSupportWaitsForInitialMetadataAndWireAuthorization() async throws {
         let controller = makeController()
         defer { controller.stop() }
         let primary = try #require(controller.displayView)
@@ -98,12 +98,12 @@ struct MonitorResizeTests {
         displays.setMainAuthorization(MonitorResizeAuthority().advance())
         displays.expectChannels([0])
         displays.setMonitorConfigurationSupport(channel: 0, supported: true)
-        controller.handle(.topologyAuthorization(wire.advance()))
-        controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
+        await controller.handle(.topologyAuthorization(wire.advance()))
+        await controller.handle(.primarySurfaceCreated(surfaceID: 0, width: 8, height: 4))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
-        controller.handle(.topologyAuthorization(wire.advance()))
+        await controller.handle(.topologyAuthorization(wire.advance()))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) == nil)
-        controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
+        await controller.handle(.monitorsConfig([head(0), head(1, x: 4)]))
         #expect(displays.prepareResize(of: primary, width: 6, height: 4) != nil)
         let admitted = try #require(displays.resizeAuthorizations)
         wire.invalidate() // New topology is read before app metadata delivery.
