@@ -6,6 +6,28 @@ import Testing
 
 @MainActor
 struct MainWindowNavigationTests {
+    @Test func nativeTitleTracksTheDisplayedPage() async throws {
+        let suite = "main-title-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let navigation = MainWindowController(portals: RavadaPortalStore(defaults: defaults))
+        defer { navigation.close() }
+        let pages: [(@MainActor () -> Void, String)] = [
+            ({ navigation.showHome() }, "Connections"),
+            ({ navigation.showPortals() }, "Saved Portals"),
+            ({ navigation.showHelp() }, "Help"),
+            ({ navigation.showSettings() }, "Settings")
+        ]
+        for (show, title) in pages {
+            show()
+            let window = try #require(navigation.window)
+            for _ in 0..<20 where window.title != title {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(window.title == title)
+        }
+    }
+
     @Test func navigationAndFocusKeepOneNativeWindowAndHostingController() throws {
         let suite = "main-navigation-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

@@ -23,7 +23,7 @@ Apple guidance checked:
 | Area | Source evidence | Assessment / next verification |
 | --- | --- | --- |
 | Main navigation | `App/MainWindowView.swift` uses a fixed horizontal button row at a 640-point minimum window width. | Check all destinations at minimum width and enlarged text. Unlike a native toolbar, this row has no automatic overflow; do not claim an observed clipping failure from source alone. |
-| Window orientation | `App/MainWindowController.swift` initially sets the app name as the window title; `MainWindowView` supplies page-specific navigation titles. | Verify the actual AppKit title follows page changes before changing title ownership. |
+| Window orientation | The hosted native-window regression reproduced the app name on initial Connections presentation despite SwiftUI's page-specific navigation title. | Corrected: the controller supplies one page-title value to both AppKit presentation and SwiftUI. Page navigation regression passes. |
 | Connections menu | `App/SpiceClientApp.swift` labels an action Connections but calls `showCurrentPage()`. | Potential mismatch with the home-directed Connections buttons. Preserve drafts/session state when evaluating a clearer action label or destination. |
 | Help structure | `App/Help/ClientHelpView.swift` provides search, selectable topics and header traits for topic/section headings. | Official References heading lacks the same header trait. Check keyboard selection and VoiceOver traversal; identifiers alone are not accessible labels. |
 | Session controls | `App/Session/SessionView.swift` uses native labeled buttons and tooltips. | Check overflow, disabled-state explanations and microphone state announcements in the running accessibility tree. |
@@ -59,6 +59,23 @@ and minimum-width acceptance remain open.
 3. Check Help, errors/confirmation, appearance, enlarged text and accessibility
    settings. Use runtime inspection for behavior source review cannot establish.
 4. Run affected functional checks and record remaining hardware/runtime gaps.
+
+## Native title correction
+
+A new hosted regression failed before the fix: initial Connections presentation
+retained the app name in `NSWindow.title`, even after allowing SwiftUI title
+bridging to settle. Subsequent pages already bridged, so this is not evidence that
+all previous titles were broken. The controller now explicitly applies the current
+page title whenever it presents the existing window. `MainWindowView` reads the
+same computed title, removing duplicate title mappings without rebuilding content.
+The test covers Connections, Saved Portals, Help and Settings.
+
+Runtime also reported that `globe.badge.gearshape` was unavailable. Manage Portals
+now uses the standard globe symbol while retaining its text and identifier.
+All 225 hosted tests pass. The core package is unchanged since its 484-test passing
+run in the prior checkpoint. Release builds with Swift warnings treated as errors
+and the bundle signature verifies. Minimum-size, enlarged-text and full assistive
+technology checks remain open; this checkpoint does not claim their acceptance.
 
 ## C6 boundary
 

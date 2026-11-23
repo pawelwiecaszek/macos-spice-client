@@ -19,6 +19,18 @@ final class MainWindowController: NSObject, NSWindowDelegate {
     private(set) var helpRequestID = UUID()
     @ObservationIgnored private let portals: RavadaPortalStore
 
+    var pageTitle: String {
+        switch page {
+        case .home: String(localized: "Connections")
+        case .portal: String(localized: "Ravada Portal")
+        case .portals: String(localized: "Saved Portals")
+        case .desktops: String(localized: "My Desktops")
+        case .proxmox: String(localized: "Virtual Machines")
+        case .settings: String(localized: "Settings")
+        case .help: String(localized: "Help")
+        }
+    }
+
     init(portals: RavadaPortalStore = .shared) {
         self.portals = portals
         super.init()
@@ -153,7 +165,6 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             let window = NSWindow(contentViewController: hosting)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.identifier = NSUserInterfaceItemIdentifier("connectionsWindow")
-            window.title = String(localized: "MacOS Spice Client")
             window.toolbarStyle = .unified
             window.isReleasedWhenClosed = false
             window.delegate = self
@@ -162,6 +173,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             window.center()
             self.window = window
         }
+        window?.title = pageTitle
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }

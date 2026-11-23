@@ -33,7 +33,7 @@ struct MainWindowView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 480, maxHeight: .infinity)
-        .navigationTitle(pageTitle)
+        .navigationTitle(navigation.pageTitle)
     }
 
     private var navigationBar: some View {
@@ -53,7 +53,7 @@ struct MainWindowView: View {
                     .accessibilityIdentifier("showRavadaDesktops")
             }
             if navigation.page != .portals {
-                Button("Manage Portals", systemImage: "globe.badge.gearshape") { navigation.showPortals() }
+                Button("Manage Portals", systemImage: "globe") { navigation.showPortals() }
                     .accessibilityIdentifier("showPortalProfiles")
             }
             Spacer()
@@ -64,15 +64,4 @@ struct MainWindowView: View {
         .padding(12)
     }
 
-    private var pageTitle: String {
-        switch navigation.page {
-        case .home: String(localized: "Connections")
-        case .portal: String(localized: "Ravada Portal")
-        case .portals: String(localized: "Saved Portals")
-        case .desktops: String(localized: "My Desktops")
-        case .proxmox: String(localized: "Virtual Machines")
-        case .settings: String(localized: "Settings")
-        case .help: String(localized: "Help")
-        }
-    }
 }
