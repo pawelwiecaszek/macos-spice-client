@@ -294,3 +294,10 @@ A separate [shared-texture ownership fix](GPU_TEXTURE_OWNERSHIP.md) now orders C
 uploads against every head's GPU readers, with async backpressure and lifecycle
 coverage. Report v7 adds ownership-wait timing and read deferrals. Live acceptance
 remains pending; zero decode failures still cannot establish correct presentation.
+
+The audio-off comparison worked normally for the user. Audio was disabled through
+a volatile launch argument only; saved preferences stayed unchanged and a normal
+relaunch restored audio. [Signed clock margins](VIDEO_CLOCK_TIMING.md), report v8,
+now distinguish handler-side arrival/commit margins, clock authority and fresh
+audio-minus-main offset. This diagnostic slice preserves playback policy and does
+not yet resolve the audio-enabled visual regression.

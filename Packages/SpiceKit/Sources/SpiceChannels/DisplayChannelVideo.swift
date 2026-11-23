@@ -80,6 +80,21 @@ extension DisplayChannel {
         guard var stream = streams[data.streamID] else { return }
         let mark = measurements?.begin()
         measurements?.increment(.streamFrames, using: mark)
+        if let measurements, let mark {
+            let timing = clock?.timingSnapshot
+            let authority: GraphicsMeasurements.Counter = switch timing?.authority {
+            case .audio: .videoClockAudioSamples
+            case .main: .videoClockMainSamples
+            default: .videoClockUnknownSamples
+            }
+            measurements.increment(authority, using: mark)
+            if let now = timing?.serverTime {
+                measurements.recordMargin(.videoArrival, milliseconds: VideoFrameTiming.delay(frame: data.multimediaTime, now: now), using: mark)
+            }
+            if let offset = timing?.audioMinusMainMilliseconds {
+                measurements.recordMargin(.audioMinusMain, milliseconds: offset, using: mark)
+            }
+        }
         measurements?.increment(.compressedBytes, by: UInt64(data.data.count), using: mark)
         let codecCounter: GraphicsMeasurements.Counter = switch stream.create.codec {
         case .mjpeg: .codecMJPEGFrames
@@ -186,6 +201,9 @@ extension DisplayChannel {
         if let outcome { measurements?.increment(outcome, using: mark) }
         guard case .present = completed.outcome else { return }
         guard !backwards else { return }
+        if let now {
+            measurements?.recordMargin(.videoCommit, milliseconds: VideoFrameTiming.delay(frame: completed.frame.time, now: now), using: mark)
+        }
         let copyMark = measurements?.begin()
         stream.lastPresentedTime = completed.frame.time
         let frame = completed.frame

@@ -3,6 +3,15 @@ import Synchronization
 /// The wrapping server millisecond clock. Fresh, presentation-calibrated audio is
 /// authoritative; main-channel updates remain available as an independent fallback.
 public final class MultimediaClock: Sendable {
+    public enum Authority: Sendable, Equatable { case audio, main, none }
+
+    /// One instant and lock observation; absolute time remains transient at call sites.
+    public struct TimingSnapshot: Sendable {
+        public let serverTime: UInt32?
+        public let authority: Authority
+        public let audioMinusMainMilliseconds: Int32?
+    }
+
     public static let audioFreshness: Duration = .milliseconds(250)
 
     private struct Anchor: Sendable {
@@ -107,14 +116,22 @@ public final class MultimediaClock: Sendable {
     }
 
     /// Current server time, or nil when neither source has a usable observation.
-    public var now: UInt32? {
+    public var now: UInt32? { timingSnapshot.serverTime }
+
+    public var timingSnapshot: TimingSnapshot {
         let now = instant()
         return state.withLock { state in
-            if let audio = state.audio {
-                let age = now - audio.at
-                if age >= .zero, age <= Self.audioFreshness { return Self.advance(audio, to: now) }
+            let main = state.main.flatMap { Self.advance($0, to: now) }
+            if let anchor = state.audio {
+                let age = now - anchor.at
+                if age >= .zero, age <= Self.audioFreshness,
+                   let audio = Self.advance(anchor, to: now) {
+                    return TimingSnapshot(serverTime: audio, authority: .audio,
+                        audioMinusMainMilliseconds: main.map { Int32(bitPattern: audio &- $0) })
+                }
             }
-            return state.main.flatMap { Self.advance($0, to: now) }
+            return TimingSnapshot(serverTime: main, authority: main == nil ? .none : .main,
+                                  audioMinusMainMilliseconds: nil)
         }
     }
 

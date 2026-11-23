@@ -3,6 +3,39 @@ import Testing
 @testable import SpiceChannels
 
 struct MultimediaClockTests {
+    @Test func atomicSnapshotReportsAuthorityAndFreshAudioMainOffset() {
+        let time = ManualTime()
+        let clock = MultimediaClock(now: { time.now })
+        #expect(clock.timingSnapshot.authority == .none)
+        #expect(clock.timingSnapshot.serverTime == nil)
+        clock.set(1000)
+        #expect(clock.timingSnapshot.authority == .main)
+        let epoch = clock.beginAudio()
+        #expect(clock.updateAudio(time: 900, epoch: epoch))
+        time.advance(.milliseconds(20))
+        let audio = clock.timingSnapshot
+        #expect(audio.authority == .audio && audio.serverTime == 920)
+        #expect(audio.audioMinusMainMilliseconds == -100)
+        time.advance(.milliseconds(231))
+        let fallback = clock.timingSnapshot
+        #expect(fallback.authority == .main && fallback.serverTime == 1251)
+        #expect(fallback.audioMinusMainMilliseconds == nil)
+        clock.reset()
+        #expect(clock.timingSnapshot.authority == .none)
+    }
+
+    @Test func snapshotOffsetUsesSignedWrappingDifference() {
+        let time = ManualTime()
+        let clock = MultimediaClock(now: { time.now })
+        let epoch = clock.beginAudio()
+        clock.set(UInt32.max - 10)
+        #expect(clock.updateAudio(time: 5, epoch: epoch))
+        #expect(clock.timingSnapshot.audioMinusMainMilliseconds == 16)
+        clock.set(5)
+        #expect(clock.updateAudio(time: UInt32.max - 10, epoch: epoch))
+        #expect(clock.timingSnapshot.audioMinusMainMilliseconds == -16)
+    }
+
     @Test func mainTimeAdvancesAndZeroIsAValidAnchor() {
         let time = ManualTime()
         let clock = MultimediaClock(now: { time.now })
