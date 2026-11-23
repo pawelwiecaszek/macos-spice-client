@@ -22,7 +22,7 @@ Apple guidance checked:
 
 | Area | Source evidence | Assessment / next verification |
 | --- | --- | --- |
-| Main navigation | `App/MainWindowView.swift` uses a fixed horizontal button row at a 640-point minimum window width. | Check all destinations at minimum width and enlarged text. Unlike a native toolbar, this row has no automatic overflow; do not claim an observed clipping failure from source alone. |
+| Main navigation | `App/MainWindowView.swift` uses a fixed horizontal button row at a 640-point minimum window width. | Default-text Connections/Help reachability passes an actual compact-window UI check. All destinations and enlarged text remain unverified; this row has no native toolbar overflow. |
 | Window orientation | The hosted native-window regression reproduced the app name on initial Connections presentation despite SwiftUI's page-specific navigation title. | Corrected: the controller supplies one page-title value to both AppKit presentation and SwiftUI. Page navigation regression passes. |
 | Connections menu | `App/SpiceClientApp.swift` labels an action Connections but calls `showCurrentPage()`. | Potential mismatch with the home-directed Connections buttons. Preserve drafts/session state when evaluating a clearer action label or destination. |
 | Help structure | `App/Help/ClientHelpView.swift` provides search, selectable topics and header traits for topic/section headings. | Official References heading lacks the same header trait. Check keyboard selection and VoiceOver traversal; identifiers alone are not accessible labels. |
@@ -76,6 +76,32 @@ All 225 hosted tests pass. The core package is unchanged since its 484-test pass
 run in the prior checkpoint. Release builds with Swift warnings treated as errors
 and the bundle signature verifies. Minimum-size, enlarged-text and full assistive
 technology checks remain open; this checkpoint does not claim their acceptance.
+
+## Minimum-window checkpoint
+
+The hosting controller accepts a 640 × 480 proposal on Connections, Saved Portals
+and Help. Use `NSHostingController.sizeThatFits(in:)` for this check, rather than
+the native view's preferred/intrinsic fitting size. Root fit alone does not prove
+child visibility. Apple's [hosting sizing contract](https://developer.apple.com/documentation/swiftui/nshostingcontroller/sizingoptions)
+distinguishes minimum, maximum and ideal-size constraints.
+
+An isolated UI run resized the actual window to 642 × 514 outer points and
+verified that Help and Settings were reachable. Opening Help kept Connections,
+Manage Portals and Settings reachable in the same window. The initial test
+incorrectly searched only for a button; Help's link style requires an accessible
+element query that accepts its role. The corrected test passes the original
+production layout. No scrolling or sizing change is retained from this experiment.
+
+This establishes default-text navigation reachability on the tested Mac, not
+all content visibility, keyboard-only traversal, enlarged text, appearance,
+contrast or full screen-reader acceptance. Saved Portals has proposal-size coverage
+only in this checkpoint; do not equate that with native control reachability.
+
+Final verification: 226 hosted tests and the compact-window UI test pass, Release
+build and signature verification pass, and independent review approved the
+tests-only change. Production source is unchanged from the native-title checkpoint;
+the core package remains unchanged from its 484-test passing run. Saved-favorite
+variants are not included in this compact-window check.
 
 ## C6 boundary
 

@@ -2,10 +2,36 @@ import AppKit
 import Foundation
 import SpiceKit
 import Testing
+import SwiftUI
 @testable import SpiceClient
 
 @MainActor
 struct MainWindowNavigationTests {
+    @Test func mainPagesFitTheDeclaredMinimumWindowSize() async throws {
+        let suite = "main-minimum-size-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let navigation = MainWindowController(portals: RavadaPortalStore(defaults: defaults))
+        defer { navigation.close() }
+        let pages: [@MainActor () -> Void] = [
+            { navigation.showHome() },
+            { navigation.showPortals() },
+            { navigation.showHelp() }
+        ]
+        for show in pages {
+            show()
+            let window = try #require(navigation.window)
+            window.setContentSize(NSSize(width: 640, height: 480))
+            try await Task.sleep(for: .milliseconds(100))
+            let view = try #require(window.contentView)
+            view.layoutSubtreeIfNeeded()
+            let host = try #require(window.contentViewController as? NSHostingController<MainWindowView>)
+            let fitted = host.sizeThatFits(in: NSSize(width: 640, height: 480))
+            #expect(fitted.width <= 641, "\(navigation.pageTitle) minimum width")
+            #expect(fitted.height <= 481, "\(navigation.pageTitle) minimum height")
+        }
+    }
+
     @Test func nativeTitleTracksTheDisplayedPage() async throws {
         let suite = "main-title-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

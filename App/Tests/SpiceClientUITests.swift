@@ -15,6 +15,32 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testMinimumWindowKeepsNavigationAndHelpReachable() throws {
+        let app = makeApp()
+        app.launch()
+        let window = app.windows["connectionsWindow"]
+        XCTAssertTrue(window.waitForExistence(timeout: 10))
+        let origin = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+            .withOffset(CGVector(dx: -2, dy: -2))
+        corner.press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 640, dy: 512)))
+        let screenshot = XCTAttachment(screenshot: window.screenshot())
+        screenshot.name = "Minimum-size Connections"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        XCTAssertLessThanOrEqual(window.frame.width, 650)
+        XCTAssertLessThanOrEqual(window.frame.height, 540)
+        let help = app.descendants(matching: .any)["openClientHelp"].firstMatch
+        XCTAssertTrue(help.isHittable)
+        XCTAssertTrue(app.buttons["showMainSettings"].isHittable)
+        help.click()
+        XCTAssertTrue(app.textFields["clientHelpSearch"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["showConnectionsHome"].isHittable)
+        XCTAssertTrue(app.buttons["showPortalProfiles"].isHittable)
+        XCTAssertTrue(app.buttons["showMainSettings"].isHittable)
+    }
+
+    @MainActor
     func testLaunchShowsWelcomeWindow() throws {
         let app = makeApp()
         app.launch()
