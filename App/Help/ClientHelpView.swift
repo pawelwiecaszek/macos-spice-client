@@ -44,7 +44,7 @@ struct ClientHelpView: View {
                         }
                         if !topic.links.isEmpty {
                             Divider()
-                            Text("Official References").font(.headline)
+                            Text("Official References").font(.headline).accessibilityAddTraits(.isHeader)
                             ForEach(topic.links) { reference in
                                 if let url = URL(string: reference.address) { Link(reference.title, destination: url) }
                             }

@@ -271,3 +271,11 @@ C6 now has an opt-in [graphics measurement slice](VIDEO_MEASUREMENTS.md): bounde
 in-memory decode, scheduling, upload, GPU-completion and presentation aggregates,
 with explicit Session-menu capture/export. Live baseline and measured optimization
 remain pending; the accepted Phase 6 bundle stays installed.
+
+The user subsequently reported normal playback and explicitly declined another
+timing capture. Advance independent work without requesting it again: the
+[macOS interface audit](MACOS_INTERFACE_AUDIT.md) is now open. Existing C6 results
+justify QUIC/GLZ improvements, not an unexercised H.264/H.265 zero-copy rewrite.
+Defer that optimization; retain the intermittent artifact/timing uncertainty in
+the evidence ledger. Audit completion, C6 publication and installation remain
+separate checkpoints.

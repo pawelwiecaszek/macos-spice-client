@@ -76,11 +76,11 @@ struct SessionView: View {
         .navigationTitle(controller.title)
         .toolbar {
             ToolbarItem(placement: .navigation) {
-                Button("Connections", systemImage: "house") {
+                Button("Main Window", systemImage: "house") {
                     controller.releaseCursor()
                     MainWindowController.shared.showCurrentPage()
                 }
-                .help("Show the connections window")
+                .help("Show the main window at its current page")
                 .accessibilityIdentifier("showConnectionsFromVDI")
             }
             ToolbarItemGroup(placement: .primaryAction) {

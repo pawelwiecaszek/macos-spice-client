@@ -18,6 +18,7 @@ struct MainWindowNavigationTests {
         navigation.showPortals()
         #expect(navigation.window === window)
         navigation.showCurrentPage()
+        #expect(navigation.page == .portals)
         #expect(window.contentViewController === host)
         navigation.showHelp(topicID: "keyboard")
         #expect(navigation.page == .help)
@@ -25,6 +26,9 @@ struct MainWindowNavigationTests {
         #expect(navigation.window === window)
         navigation.showSettings(tab: 0)
         #expect(navigation.window === window)
+        navigation.showCurrentPage()
+        #expect(navigation.page == .settings)
+        #expect(window.contentViewController === host)
         navigation.showHome()
         #expect(window.contentViewController === host)
     }

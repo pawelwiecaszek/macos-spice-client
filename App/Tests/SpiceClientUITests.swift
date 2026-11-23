@@ -132,7 +132,7 @@ final class SpiceClientUITests: XCTestCase {
         name.click()
         name.typeText("Unsaved draft")
         app.menuBarItems["File"].click()
-        app.menuItems["Connections"].click()
+        app.menuItems["Show Main Window"].click()
         XCTAssertEqual(name.value as? String, "Unsaved draft")
         XCTAssertEqual(app.windows.count, 1)
         app.typeKey(",", modifierFlags: .command)

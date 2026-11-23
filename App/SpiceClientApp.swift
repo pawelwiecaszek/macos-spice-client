@@ -15,7 +15,7 @@ struct SpiceClientApp: App {
                     .keyboardShortcut(",")
             }
             CommandGroup(replacing: .newItem) {
-                Button("Connections") { MainWindowController.shared.showCurrentPage() }
+                Button("Show Main Window") { MainWindowController.shared.showCurrentPage() }
                 Button("Open Connection File…") { SessionWindowManager.shared.presentOpenPanel() }
                     .keyboardShortcut("o")
                 Button("Virtual Machines…") { MainWindowController.shared.showProxmox() }
