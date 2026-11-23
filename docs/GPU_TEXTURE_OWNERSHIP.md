@@ -72,3 +72,20 @@ No main-thread GPU wait, per-frame Task, additional surface copy or pixel queue
 was introduced. New async suspension is contained by the existing display credit
 limit. Live visual correctness, throughput and broader multi-head behavior remain
 pending. Installed Phase 6 stays unchanged, and no C6 publication is made here.
+
+## Live visual check remains unsuccessful
+
+The user supplied cropped video screenshots after 528a398 showing narrow vertical
+regions out of step with surrounding motion. Thus the synchronization correction
+did not resolve the observed artifact. Do not mark this build visually accepted
+or install it. The fixed resource-access hazard and passing automated checks remain
+valid independently; the live cause needs further isolation.
+
+Ordinary drawing is immediate while video frames follow multimedia deadlines in
+both this client and the reference client, so that asymmetry alone is insufficient
+to justify removing timed playback. The local 100 ms late tolerance differs from
+reference MJPEG entry handling; signed delay measurements would be needed before
+changing it. Next compare a genuinely new connection with portal Play guest audio
+Off, then restore its prior preference. Muting the browser does not disable the
+client audio clock. Reconnect preserves the old session snapshot, so use a new
+My Desktops Connect after closing the viewer, keeping guest power unchanged.
