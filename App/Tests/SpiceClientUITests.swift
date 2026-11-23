@@ -184,6 +184,9 @@ final class SpiceClientUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Example Running"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Example Stopped"].exists)
         XCTAssertTrue(app.staticTexts["Template Requiring Portal"].exists)
+        XCTAssertEqual(app.buttons["connectRavadaDesktop-42"].label, "Connect to Example Running")
+        XCTAssertEqual(app.buttons["connectRavadaDesktop-43"].label, "Connect to Example Stopped")
+        XCTAssertTrue(app.buttons["Open Portal to access Template Requiring Portal"].exists)
         XCTAssertFalse(app.buttons["connectRavadaDesktop-20"].exists)
         XCTAssertEqual(app.windows.count, 1)
         let screenshot = XCTAttachment(screenshot: app.windows["connectionsWindow"].screenshot())
@@ -221,6 +224,21 @@ final class SpiceClientUITests: XCTestCase {
         screenshot.name = "Desktop access guidance after sign out"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+
+    @MainActor
+    func testHelpShortcutAcceptsTypingAndRefocusesSearch() throws {
+        let app = makeApp()
+        app.launch()
+        app.typeKey("?", modifierFlags: [.command, .shift])
+        let search = app.textFields["clientHelpSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        app.typeText("isochronous")
+        XCTAssertEqual(search.value as? String, "isochronous")
+        app.typeKey("?", modifierFlags: [.command, .shift])
+        app.typeText("clipboard")
+        XCTAssertEqual(search.value as? String, "clipboard")
+        XCTAssertEqual(app.windows.count, 1)
     }
 
     @MainActor

@@ -5,6 +5,7 @@ struct ClientHelpView: View {
     let requestID: UUID
     @State private var selection: String?
     @State private var query = ""
+    @FocusState private var searchFocused: Bool
 
     init(initialTopicID: String, requestID: UUID) {
         self.initialTopicID = initialTopicID
@@ -21,6 +22,7 @@ struct ClientHelpView: View {
                 Text("Help").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 TextField("Search help", text: $query)
                     .textFieldStyle(.roundedBorder)
+                    .focused($searchFocused)
                     .accessibilityIdentifier("clientHelpSearch")
                 List(filtered, selection: $selection) { topic in
                     Label(topic.title, systemImage: topic.symbol)
@@ -63,7 +65,12 @@ struct ClientHelpView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityIdentifier("clientHelpGuide")
-        .onChange(of: requestID) { _, _ in selection = initialTopicID; query = "" }
+        .onAppear { searchFocused = true }
+        .onChange(of: requestID) { _, _ in
+            selection = initialTopicID
+            query = ""
+            searchFocused = true
+        }
         .onChange(of: query) { _, _ in
             if !filtered.contains(where: { $0.id == selection }) { selection = filtered.first?.id }
         }

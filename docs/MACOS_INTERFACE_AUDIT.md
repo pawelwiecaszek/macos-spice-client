@@ -103,6 +103,33 @@ tests-only change. Production source is unchanged from the native-title checkpoi
 the core package remains unchanged from its 484-test passing run. Saved-favorite
 variants are not included in this compact-window check.
 
+## Help keyboard focus and desktop action names
+
+Two isolated UI baselines reproduced accessibility issues. After opening Help
+with Command-Shift-?, typing left Search help empty because focus was elsewhere.
+Desktop row actions also exposed identical Connect names for different machines.
+
+Help now explicitly focuses Search help on appearance and on another Help request.
+A repeated request retains the existing clear-query/topic behavior and restores
+search focus. Existing application-local Help shortcut and remote-display key
+routing are unchanged. Native Connect and portal-only row actions now include the
+desktop name in their accessible label; their visible titles, identifiers and
+server actions are unchanged. My Desktops is marked as an accessibility heading.
+
+The regressions verify typing without a mouse click, a repeated Help shortcut,
+and distinct names for two synthetic desktop connection actions. These establish
+specific keyboard and accessibility-tree behavior, not full VoiceOver acceptance.
+
+Review also checked the portal-only wording: it says Open Portal to access the
+named desktop because the action restores the general portal, not a machine-
+specific route. Offline Help explains that Search is ready for typing when the
+guide opens. Final verification passes all 226 hosted tests and three targeted UI
+scenarios, including the corrected portal wording and refreshed guide. Release
+build and signature verification pass; independent review approved the slice with
+the wording correction applied. The core package is unchanged from the 484-test
+passing checkpoint. Full VoiceOver output, enlarged text and appearance/contrast
+checks remain open. No installed application or version/build number changed.
+
 ## C6 boundary
 
 Measured image resolution dominated crop/upload work. QUIC row access and GLZ

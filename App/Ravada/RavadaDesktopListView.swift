@@ -8,7 +8,7 @@ struct RavadaDesktopListView: View {
         VStack(spacing: 0) {
             HStack {
                 VStack(alignment: .leading) {
-                    Text("My Desktops").font(.title2.bold())
+                    Text("My Desktops").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                     Text(store.profileName).foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -88,9 +88,11 @@ struct RavadaDesktopListView: View {
                         .accessibilityIdentifier("ravadaDesktopFavorite-\(row.id)")
                         if row.portalOnly {
                             Button("Open in Portal", action: openPortal)
+                                .accessibilityLabel("Open Portal to access \(row.name)")
                         } else {
                             Button("Connect") { store.connect(row) }
                                 .disabled(store.isBusy)
+                                .accessibilityLabel("Connect to \(row.name)")
                                 .accessibilityIdentifier("connectRavadaDesktop-\(row.id)")
                             Menu("Actions", systemImage: "ellipsis.circle") {
                                 ForEach(RavadaDesktopPowerAction.allCases, id: \.self) { action in
