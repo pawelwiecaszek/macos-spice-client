@@ -46,3 +46,23 @@ All 478 package and 214 hosted tests pass. The Release application builds with
 Swift warnings as errors and its signature verifies; independent review approved
 the minimal fix. Both previously failing mixed-frame pixel regressions now pass.
 Live visual acceptance remains pending. Installed Phase 6 stays unchanged.
+
+## Live visual regression persists (2026-11-22)
+
+On build b8444c5, the user again reported displaced video blocks. The v6 capture
+covered 56.5775 seconds with 2,629 MJPEG frames, including 410 sized frames and
+2,564 cached-table decodes. All frames decoded/committed without decode, dispatch,
+image-resolution or GPU failures. Thus the corrected route was exercised, but
+it did not resolve the observed visual regression. This supersedes pending visual
+acceptance above. Keep this build out of installed/published accepted status.
+
+The per-packet geometry fix remains supported by upstream behavior and failing-
+then-passing deterministic regressions. Other presentation causes need isolation.
+The user had not paused playback during the artifact, so persistence after pause
+is unknown. Decoder frame pixels and CPU/GPU texture ownership are under review.
+Apple documents that texture replace does not synchronize with GPU operations;
+the existing shared-texture path allows concurrent CPU writes/GPU reads. This
+establishes a synchronization hazard, not attribution of this specific artifact.
+
+[Apple texture replacement contract](https://developer.apple.com/documentation/metal/mtltexture/replace(region:mipmaplevel:withbytes:bytesperrow:)),
+[shared-resource ordering](https://developer.apple.com/documentation/metal/mtlstoragemode/shared).
