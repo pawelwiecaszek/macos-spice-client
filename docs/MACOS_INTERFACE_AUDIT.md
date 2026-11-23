@@ -130,6 +130,50 @@ the wording correction applied. The core package is unchanged from the 484-test
 passing checkpoint. Full VoiceOver output, enlarged text and appearance/contrast
 checks remain open. No installed application or version/build number changed.
 
+## Native descriptions and Connections contrast
+
+Apple's [accessibility audit guidance](https://developer.apple.com/documentation/accessibility/performing-accessibility-audits-for-your-app)
+was checked before running native audits. The first broader probe covered contrast,
+descriptions, actions and parent/child relationships across Connections, Help,
+Saved Portals and General Settings. It did not pass; the remaining findings below
+are separate from this focused correction.
+
+Connections exposed its native hosting group without a name. The controller now
+assigns the current page title directly to the hosting view's accessibility label
+when presenting it, alongside the native window title. SwiftUI children remain
+separate; no extra grouping or input behavior is introduced. The hosted page-title
+regression also checks this label on each tested destination.
+
+The welcome paragraph and drop hint failed or nearly failed contrast in explicit
+Light appearance. Both now use primary text color; the hint retains footnote size.
+No contrast audit findings are suppressed. A launch-default appearance override
+was insufficient to establish distinct appearances, so the isolated Debug UI-test
+fixture now sets the app's Aqua/Dark Aqua appearance explicitly. It requires the
+existing isolated test-suite prefix and is absent from Release. It does not write
+system or saved app preferences. Window-only attachments allow visual verification.
+
+The retained regression audits cover **Connections contrast and descriptions** in
+the two explicit appearances. They do not claim that the broader probe passed.
+
+Verification: both focused audits pass with no issue-handler filtering, and
+window-only screenshots confirm distinct Aqua and Dark Aqua rendering. The 226
+hosted tests and compact-window UI check pass; the final color-only adjustment
+was followed by both focused audits and a fresh Release build. The bundle
+signature verifies. The core package is unchanged from its 484-test checkpoint.
+Installed app and version/build numbers remain unchanged.
+
+Remaining probe findings needing targeted reproduction and correction:
+
+- Help sidebar contrast and an unnamed content group.
+- Saved Portals picker/action findings and a Settings content-group description.
+- A parent/child mismatch beneath the standard AppKit fullscreen window button.
+  Its location is known, but framework ownership is not proof it is harmless;
+  keep it open rather than modifying private window-control internals.
+
+macOS's automated audit options do not include the iOS Dynamic Type/clipped-text
+checks. Enlarged-text usability, actual VoiceOver speech/traversal, hit-region
+coverage and the remaining appearances/screens still need separate verification.
+
 ## C6 boundary
 
 Measured image resolution dominated crop/upload work. QUIC row access and GLZ

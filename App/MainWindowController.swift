@@ -174,6 +174,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             self.window = window
         }
         window?.title = pageTitle
+        window?.contentView?.setAccessibilityLabel(pageTitle)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }

@@ -51,6 +51,7 @@ struct MainWindowNavigationTests {
                 try await Task.sleep(for: .milliseconds(10))
             }
             #expect(window.title == title)
+            #expect(window.contentView?.accessibilityLabel() == title)
         }
     }
 

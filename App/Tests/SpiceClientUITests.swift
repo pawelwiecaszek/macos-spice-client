@@ -15,6 +15,29 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testConnectionsDescriptionsAndContrastInLightAppearance() throws {
+        try auditConnections(appearance: "Light")
+    }
+
+    @MainActor
+    func testConnectionsDescriptionsAndContrastInDarkAppearance() throws {
+        try auditConnections(appearance: "Dark")
+    }
+
+    @MainActor
+    private func auditConnections(appearance: String) throws {
+        let app = makeApp()
+        app.launchEnvironment["SPICE_UI_TEST_APPEARANCE"] = appearance
+        app.launch()
+        XCTAssertTrue(app.buttons["Open Connection File…"].waitForExistence(timeout: 10))
+        let screenshot = XCTAttachment(screenshot: app.windows["connectionsWindow"].screenshot())
+        screenshot.name = "Connections \(appearance) appearance"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        try app.performAccessibilityAudit(for: [.contrast, .sufficientElementDescription])
+    }
+
+    @MainActor
     func testMinimumWindowKeepsNavigationAndHelpReachable() throws {
         let app = makeApp()
         app.launch()

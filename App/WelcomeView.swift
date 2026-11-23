@@ -17,7 +17,7 @@ struct WelcomeView: View {
                 .font(.largeTitle.weight(.semibold))
             Text("Connect through Proxmox, open your Ravada portal, or choose a virt-viewer connection file (.vv).")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.primary)
                 .frame(maxWidth: 380)
             Button("Open Connection File…") { SessionWindowManager.shared.presentOpenPanel() }
                 .buttonStyle(.glassProminent)
@@ -43,7 +43,7 @@ struct WelcomeView: View {
                 .accessibilityIdentifier("openClientHelp")
             Text("or drop a .vv file here")
                 .font(.footnote)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.primary)
         }
         .padding(40)
         .frame(width: 520, height: portals.favorites.isEmpty ? 500 : 550)

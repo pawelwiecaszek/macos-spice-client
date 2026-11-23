@@ -69,6 +69,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        let environment = ProcessInfo.processInfo.environment
+        if environment["SPICE_RAVADA_TEST_SUITE"]?.hasPrefix("com.pawelwiecaszek.spiceclient.uitests.") == true {
+            switch environment["SPICE_UI_TEST_APPEARANCE"] {
+            case "Light": NSApp.appearance = NSAppearance(named: .aqua)
+            case "Dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+            default: break
+            }
+        }
+        #endif
         helpShortcut = ClientHelpShortcut()
         // Files opened at launch arrive before this point; otherwise show the welcome window.
         if !openedFileAtLaunch && !SessionWindowManager.shared.hasSessions {
