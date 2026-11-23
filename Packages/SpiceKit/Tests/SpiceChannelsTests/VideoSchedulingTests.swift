@@ -272,6 +272,38 @@ struct VideoSchedulingTests {
         throw CodecError.truncated
     }
 
+    @Test func sizedDestinationDoesNotLeakIntoFollowingOrdinaryFrames() async throws {
+        let fixture = try await makeFixture(clock: nil)
+        let red = try redJPEG(), green = try redJPEG(green: true)
+        try await fixture.server.send(data(red, time: 1, sized: true,
+            sizedDestination: Rect(x: 0, y: 0, width: 1, height: 1)).encode()
+            + data(green, time: 2).encode())
+        _ = try await fixture.barrier()
+        let expected = try JPEGDecoder.decode(green[...])
+        #expect(await fixture.display.primarySurface() == expected)
+        await fixture.close()
+    }
+
+    @Test func queuedSizedAndOrdinaryFramesKeepTheirOwnDestinations() async throws {
+        let time = ManualTime(), clock = MultimediaClock(now: { time.now })
+        clock.set(100)
+        let fixture = try await makeFixture(clock: clock)
+        let red = try redJPEG(), green = try redJPEG(green: true)
+        try await fixture.server.send(data(red, time: 200, sized: true,
+            sizedDestination: Rect(x: 0, y: 0, width: 1, height: 1)).encode()
+            + data(green, time: 300).encode())
+        _ = try await fixture.barrier()
+        time.advance(.milliseconds(100))
+        try await fixture.display.processVideoDeadlines()
+        let first = try #require(await fixture.display.primarySurface())
+        #expect(first[0, 0] != 0xFF000000 && first[1, 1] == 0xFF000000)
+        time.advance(.milliseconds(100))
+        try await fixture.display.processVideoDeadlines()
+        let expected = try JPEGDecoder.decode(green[...])
+        #expect(await fixture.display.primarySurface() == expected)
+        await fixture.close()
+    }
+
     private func makeFixture(clock: MultimediaClock?, codec: VideoCodecType = .mjpeg,
                              measurements: GraphicsMeasurements? = nil) async throws -> Fixture {
         let (client,server) = await MemoryByteStream.pair()
@@ -298,11 +330,12 @@ struct VideoSchedulingTests {
         writer.writeU8(0)
         return .init(type: DisplayServerMessage.streamCreate.rawValue, payload: writer.bytes)
     }
-    private func data(_ bytes: [UInt8], time: UInt32, streamID: UInt32 = 1, sized: Bool = false) -> SpiceMessage {
+    private func data(_ bytes: [UInt8], time: UInt32, streamID: UInt32 = 1, sized: Bool = false,
+                      sizedDestination: Rect = Rect(x: 0, y: 0, width: 2, height: 2)) -> SpiceMessage {
         var writer = ByteWriter(); writer.writeU32(streamID); writer.writeU32(time)
         if sized {
             writer.writeU32(2); writer.writeU32(2)
-            for value: Int32 in [0, 0, 2, 2] { writer.writeI32(value) }
+            for value in [sizedDestination.top, sizedDestination.left, sizedDestination.bottom, sizedDestination.right] { writer.writeI32(value) }
         }
         writer.writeU32(UInt32(bytes.count)); writer.writeBytes(bytes)
         return .init(type: (sized ? DisplayServerMessage.streamDataSized : .streamData).rawValue, payload: writer.bytes)

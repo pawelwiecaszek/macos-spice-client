@@ -7,7 +7,6 @@ extension DisplayChannel {
         var report: VideoStreamReports?
         var create: StreamCreate
         var clip: Clip
-        var destination: Rect
         var frames = VideoFrameQueue()
         var unsupported = false
         var unsupportedReported = false
@@ -37,7 +36,7 @@ extension DisplayChannel {
         }
         removeVideoStream(create.streamID)
         videoGeneration &+= 1
-        var stream = VideoStream(generation: videoGeneration, create: create, clip: create.clip, destination: create.destination)
+        var stream = VideoStream(generation: videoGeneration, create: create, clip: create.clip)
         switch create.codec {
         case .mjpeg:
             #if !canImport(ImageIO)
@@ -89,7 +88,10 @@ extension DisplayChannel {
         default: .codecOtherFrames
         }
         measurements?.increment(codecCounter, using: mark)
-        if let resize = data.resize { stream.destination = resize.destination }
+        // spice-gtk stream_get_dest: sized geometry belongs to this packet only.
+        // Ordinary packets use STREAM_CREATE's original destination.
+        let destination = data.resize?.destination ?? stream.create.destination
+        if data.resize != nil { measurements?.increment(.videoSizedFrames, using: mark) }
         let ticket = try stream.report?.arrive(time: data.multimediaTime, at: .now)
         var decoded: PixelBuffer?
         var decodeFailed = stream.unsupported
@@ -137,7 +139,7 @@ extension DisplayChannel {
         if !stream.create.isTopDown { frame.flipVertically() }
         videoFrameSequence &+= 1
         let pending = VideoFrameQueue.Frame(time: data.multimediaTime, pixels: frame,
-                                            destination: stream.destination, ticket: ticket, sequence: videoFrameSequence, measurement: mark)
+                                            destination: destination, ticket: ticket, sequence: videoFrameSequence, measurement: mark)
         let now = clock?.now
         switch VideoFrameTiming.decision(frame: pending.time, now: now) {
         case .present:

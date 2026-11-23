@@ -90,3 +90,15 @@ so this capture is not an end-to-end CPU improvement measurement. Automated
 checks remain 476 package and 214 hosted tests plus reviewed signed Release build.
 User confirmation of visible playback/audio/input is pending. Installed Phase 6
 remains unchanged, and no C6 PR has been published by this checkpoint.
+
+## Live visual regression — acceptance not granted
+
+The user subsequently reported YouTube sections appearing out of alignment in
+blocks on build e66e380, absent in earlier tests. This supersedes the pending
+functional-acceptance status above: zero decoder failures did not establish
+correct presentation. Do not install or publish this build as accepted. The
+compatibility change activates sustained video paths previously cut short by
+rejections. Investigate stream geometry/source cropping and ordering with ordinary
+draws before requesting acceptance again. Existing JPEG vertical orientation was
+checked independently with asymmetric synthetic pixels and matched expectations;
+that experiment does not identify the live cause.
