@@ -165,7 +165,7 @@ final class MainWindowController: NSObject, NSWindowDelegate {
             let window = NSWindow(contentViewController: hosting)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             window.identifier = NSUserInterfaceItemIdentifier("connectionsWindow")
-            window.toolbarStyle = .unified
+            window.toolbarStyle = .unifiedCompact
             window.isReleasedWhenClosed = false
             window.delegate = self
             window.setContentSize(NSSize(width: 1000, height: 720))

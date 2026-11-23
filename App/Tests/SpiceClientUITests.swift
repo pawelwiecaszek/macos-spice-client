@@ -43,16 +43,11 @@ final class SpiceClientUITests: XCTestCase {
         app.launch()
         let window = app.windows["connectionsWindow"]
         XCTAssertTrue(window.waitForExistence(timeout: 10))
-        let origin = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
-            .withOffset(CGVector(dx: -2, dy: -2))
-        corner.press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 640, dy: 512)))
+        resizeToMinimum(window)
         let screenshot = XCTAttachment(screenshot: window.screenshot())
         screenshot.name = "Minimum-size Connections"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        XCTAssertLessThanOrEqual(window.frame.width, 650)
-        XCTAssertLessThanOrEqual(window.frame.height, 540)
         let help = app.descendants(matching: .any)["openClientHelp"].firstMatch
         XCTAssertTrue(help.isHittable)
         XCTAssertTrue(app.buttons["showMainSettings"].isHittable)
@@ -61,6 +56,16 @@ final class SpiceClientUITests: XCTestCase {
         XCTAssertTrue(app.buttons["showConnectionsHome"].isHittable)
         XCTAssertTrue(app.buttons["showPortalProfiles"].isHittable)
         XCTAssertTrue(app.buttons["showMainSettings"].isHittable)
+    }
+
+    @MainActor
+    private func resizeToMinimum(_ window: XCUIElement) {
+        let origin = window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        let corner = window.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
+            .withOffset(CGVector(dx: -2, dy: -2))
+        corner.press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 640, dy: 512)))
+        XCTAssertLessThanOrEqual(window.frame.width, 650)
+        XCTAssertLessThanOrEqual(window.frame.height, 540)
     }
 
     @MainActor
@@ -112,10 +117,20 @@ final class SpiceClientUITests: XCTestCase {
         XCTAssertTrue(dismiss.waitForExistence(timeout: 40))
         XCTAssertTrue(app.staticTexts["Portal Action Failed"].exists)
         dismiss.click()
-        XCTAssertTrue(app.buttons["stopPortalAction"].exists)
-        let diagnostics = app.descendants(matching: .any)["portalDiagnosticsMenu"].firstMatch
+        let window = app.windows["connectionsWindow"]
+        resizeToMinimum(window)
+        XCTAssertTrue(app.buttons["showConnectionsHome"].isHittable)
+        XCTAssertTrue(app.buttons["showRavadaDesktops"].isHittable)
+        XCTAssertTrue(app.buttons["showMainSettings"].isHittable)
+        XCTAssertTrue(app.buttons["Reload Portal"].isHittable)
+        XCTAssertTrue(app.descendants(matching: .any)["ravadaPortalSwitcher"].firstMatch.isHittable)
+        let overflow = window.toolbars.popUpButtons["more toolbar items"]
+        XCTAssertTrue(overflow.isHittable)
+        overflow.click()
+        XCTAssertTrue(app.menuItems["Stop"].exists)
+        let diagnostics = app.menuItems["Diagnostics"]
         XCTAssertTrue(diagnostics.exists)
-        diagnostics.click()
+        diagnostics.hover()
         let checkAccess = app.menuItems["Check Desktop Access"]
         XCTAssertTrue(checkAccess.waitForExistence(timeout: 5))
         checkAccess.click()

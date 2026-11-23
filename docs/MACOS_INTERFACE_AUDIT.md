@@ -22,7 +22,7 @@ Apple guidance checked:
 
 | Area | Source evidence | Assessment / next verification |
 | --- | --- | --- |
-| Main navigation | `App/MainWindowView.swift` uses a fixed horizontal button row at a 640-point minimum window width. | Default-text Connections/Help reachability passes an actual compact-window UI check. All destinations and enlarged text remain unverified; this row has no native toolbar overflow. |
+| Main navigation | `App/MainWindowView.swift` now uses the hosting window's native toolbar, replacing the in-content button row. | Default-text compact reachability and portal overflow are covered. All destinations and enlarged text remain separate acceptance gaps. |
 | Window orientation | The hosted native-window regression reproduced the app name on initial Connections presentation despite SwiftUI's page-specific navigation title. | Corrected: the controller supplies one page-title value to both AppKit presentation and SwiftUI. Page navigation regression passes. |
 | Connections menu | `App/SpiceClientApp.swift` labels an action Connections but calls `showCurrentPage()`. | Potential mismatch with the home-directed Connections buttons. Preserve drafts/session state when evaluating a clearer action label or destination. |
 | Help structure | `App/Help/ClientHelpView.swift` provides search, selectable topics and header traits for topic/section headings. | Official References heading lacks the same header trait. Check keyboard selection and VoiceOver traversal; identifiers alone are not accessible labels. |
@@ -173,6 +173,44 @@ Remaining probe findings needing targeted reproduction and correction:
 macOS's automated audit options do not include the iOS Dynamic Type/clipped-text
 checks. Enlarged-text usability, actual VoiceOver speech/traversal, hit-region
 coverage and the remaining appearances/screens still need separate verification.
+
+## Native macOS window layout
+
+The user explicitly requested a macOS application layout. Following the refreshed
+`DESIGN.md` Native window layout contract, navigation now uses native SwiftUI
+toolbar items bridged into the existing AppKit window. The custom content button
+strip, divider and explicit glass button styling are removed. The window uses
+the native compact unified toolbar style, with contextual page titles, leading
+Connections navigation and trailing portal/catalog, saved-profile and Settings
+actions. Symbol-only presentation applies only to those toolbar buttons; content
+labels retain their existing text. Accessible labels, help and identifiers remain.
+
+The portal retains its browser controls and saved-profile menu in the same native
+toolbar. At compact width, macOS supplies its standard overflow menu. A runtime
+check verifies visible home/catalog/Settings, Reload and profile switching, then
+opens overflow and invokes Check Desktop Access through Diagnostics. Stop remains
+available in overflow in the tested idle/error state. This test uses `.invalid`
+and an isolated profile store; it performs no machine action or credential entry.
+
+The earlier Light audit initially flagged the drop hint and then the larger native
+title arrangement. The final compact style and standard body-sized hint pass the
+unfiltered focused appearance audits. The change retains native title text; no
+title-specific audit exemption or custom title drawing is introduced.
+
+Welcome, native desktop list, Help split view and Settings forms remain the content
+surfaces. One controller/hosting hierarchy and all destination actions remain;
+focusing the main window still preserves unsaved drafts. Portal visibility and
+download admission rules, VDI windows and stored preferences are unchanged.
+Offline Help explains the icon toolbar and hover labels. The broader accessibility
+findings above remain open and are not closed by this layout checkpoint.
+
+Final verification passes 484 core tests, 226 hosted tests and seven targeted UI
+scenarios: both appearance audits, keyboard Help, draft retention, compact-window
+navigation, native desktop search/favorites and compact portal overflow/recovery.
+Release builds with Swift warnings treated as errors, its signature verifies, and
+independent review approved the final layout. Live Proxmox catalog appearance and
+the broader accessibility findings remain unverified. Version/build numbers and
+the installed accepted application are unchanged.
 
 ## C6 boundary
 

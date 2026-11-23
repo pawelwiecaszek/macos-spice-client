@@ -42,7 +42,7 @@ struct WelcomeView: View {
                 .buttonStyle(.link)
                 .accessibilityIdentifier("openClientHelp")
             Text("or drop a .vv file here")
-                .font(.footnote)
+                .font(.body)
                 .foregroundStyle(.primary)
         }
         .padding(40)

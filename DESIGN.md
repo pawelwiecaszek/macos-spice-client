@@ -1,9 +1,11 @@
 # Design
 
 ## Source of truth
-Active, 2026-11-10. Native macOS 26+ app: one main navigation window and independent VDI windows.
+Active, 2026-11-23. Native macOS 26+ app: one main navigation window and independent VDI windows.
 Evidence: AGENTS.md §§2, 7e, 8; App/WelcomeView.swift; App/Ravada; current UI tests.
-Use native system controls; no separate design-token layer. Phases 1–4 are accepted; Help is under local validation.
+Use native system controls; no separate design-token layer. Functional Phases 1–6
+are accepted on the tested deployment; C6 evidence and the final interface audit
+remain locally scoped with explicit limitations in docs/MACOS_INTERFACE_AUDIT.md.
 
 ## Brand
 Native, restrained, clear. Use system controls and visible connection state. Avoid
@@ -28,8 +30,9 @@ Settings > Ravada contains a saved-profile picker, New, editable name/HTTPS addr
 favorite flag, session overrides, Save/Open, Remove and Clear Portal Login.
 The portal toolbar offers saved-profile switching and Connections/Home. Profile editing
 can return to the retained portal. A Ravada Portal navigation button is available
-on every other page, even before a browser session has been opened. Cmd+, and each VDI Connections button bring the
-existing main window forward; focusing it must preserve unsaved drafts. VDI windows
+on every other page, even before a browser session has been opened. Cmd+, opens
+Settings in the existing main window. File → Show Main Window and each VDI Main
+Window button restore its current page; focusing it must preserve unsaved drafts. VDI windows
 remain independent of portal selection, removal and closing the main window.
 
 ## Design principles
@@ -78,7 +81,9 @@ Require automated migration/isolation/preference tests and UI screenshots before
 
 ## Open questions
 - [x] Phase 2 profile/login/preference/navigation acceptance confirmed by user.
-- [ ] Phase 4 native catalog and Connect require live Ravada acceptance (owner: user).
+- [x] Phase 4 native catalog and Connect accepted on the tested Ravada deployment.
+- [ ] Finish native layout and accessibility audit, retaining documented hardware
+  and assistive-technology gaps (owner: contributors/user).
 
 ## Phase 3 broker access check
 
@@ -121,3 +126,20 @@ summary and article text. External official references open only on deliberate L
 Use clear task-oriented steps and distinguish client support from server/guest availability.
 State unsupported features explicitly; do not claim full SPICE parity, bidirectional file
 sharing or zero-copy video. Capability audit evidence lives in docs/CLIENT_CAPABILITIES.md.
+
+## Native window layout
+
+Replace the in-content horizontal navigation button strip with the hosting
+window's native toolbar. MainWindowController already enables SwiftUI toolbar
+bridging; reuse it. Put Connections/home navigation on the leading side and the
+contextual portal/catalog, saved-profile and Settings actions in native toolbar
+items. Use recognizable symbols, accessible labels and explanatory help; let
+AppKit manage grouping and overflow. Do not draw another glass bar or custom
+overflow menu inside the content area. Preserve existing accessibility identifiers.
+
+Keep one controller and hosting hierarchy, the same destination actions and all
+portal visibility/cancellation boundaries. Keep independent VDI windows unchanged.
+Help retains its native split list/article view, Settings its grouped forms, and
+the portal its existing browser controls. Validate page-title updates, unsaved
+draft retention, minimum-width reachability, portal/browser toolbar coexistence,
+keyboard Help and Light/Dark contrast before accepting this layout slice.
