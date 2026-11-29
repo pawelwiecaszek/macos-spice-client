@@ -1,14 +1,21 @@
 # SPICE and Ravada capability audit
 
-Audit date: 2026-11-11. Baseline: accepted Phase 4, `464425d`.
+Initial audit: 2026-11-11, accepted Phase 4 baseline `464425d`.
+Current status updated: 2026-11-29. Accepted Phase 6 build `6871dea` is installed;
+later C6 and macOS interface changes remain local.
 This is an implementation/evidence matrix, not a declaration of full SPICE parity.
 
 **Conclusion:** the client already implements substantial native SPICE functionality,
-but it does not take full advantage of the protocol or every Ravada workflow. Missing
-drawing commands and A/V timing remain correctness/interoperability work. Cross-channel
-ordering now has a locally tested implementation; live acceptance remains pending. Lower-copy video presentation is a later optimization. Ravada fresh-ticket
-reconnect and bounded automatic recovery now have local regression coverage; native
-power controls and provisioning remain broker integration work.
+but it does not take full advantage of the protocol or every Ravada workflow. Scoped
+drawing and cross-channel ordering implementations have local regression coverage;
+representative live captures remain pending. Ravada reconnect and confirmed
+Shutdown/Reboot/KVM Hibernate/saved-state Resume are accepted on the tested deployment.
+C6 includes measured QUIC/GLZ improvements and bounded MJPEG compatibility work.
+Latest normal-audio playback passed the user's functional check, but an earlier
+intermittent strip artifact and its timing cause remain unresolved. The user has
+designated timing as a focused wider-release test, not a required new local capture.
+Lower-copy video presentation and native provisioning remain separate scope. See
+the [release validation checklist](RELEASE_VALIDATION.md) for the current boundaries.
 
 ## Evidence boundaries
 
@@ -26,7 +33,7 @@ connection files or guest contents were inspected during this audit.
 | Area | Code evidence | Current limits / next verification |
 | --- | --- | --- |
 | Secure transport, proxy, ticket authentication | `Packages/SpiceKit/Sources/SpiceTransport/ChannelLinker.swift`; `SpiceSession.swift` | SPICE ticket auth supported; SASL-only servers are refused. Preserve per-file CA/subject validation and no TLS downgrade. |
-| Still images and caches | `SpiceChannels/ImageResolver.swift:38`; `Tests/SpiceChannelsTests/DisplayReplayTests.swift:45` | Raw/QUIC/LZ/GLZ/ZLIB-GLZ/LZ4/JPEG paths and captured replay tests exist. Cache ordering still needs the cross-channel fix below. |
+| Still images and caches | `SpiceChannels/ImageResolver.swift:38`; `Tests/SpiceChannelsTests/DisplayReplayTests.swift:45` | Raw/QUIC/LZ/GLZ/ZLIB-GLZ/LZ4/JPEG paths and captured replay tests exist. Cache isolation and ordering have local regression coverage below; broader live synchronization evidence remains pending. C6 QUIC row-access and GLZ dictionary-index improvements have fixture measurements and user-reported functional acceptance. |
 | Drawing commands | `SpiceChannels/DisplayChannel.swift`; `SpiceCodecs/CanvasRop3.swift`; `SpiceWire/DrawRop3.swift` | ROP3 is implemented and tested locally: all truth tables, packed wire decoding, clips/masks, scaling and 16/32-bit pixels. [Contract and evidence](ROP3_DRAWING.md); live ROP3 capture acceptance pending. Solid cosmetic polylines and cubic strokes are implemented locally with bounded planning and pinned-reference fixtures; straight styled figures with axis-aligned and diagonal joins have reference coverage and bounded rendering, including full-geometry cubic subdivision. [Stroke scope](STROKE_DRAWING.md). [Raster text](TEXT_DRAWING.md) supports A1/A4/A8, bottom-up/TOP_DOWN, and solid/pattern brushes on 16/32-bit surfaces. Native color policy and oracle gates are documented; non-PUT foreground modes remain guarded and live text captures are pending. Composite is not advertised and needs separate contract verification. |
 | Channel synchronization | `SpiceChannels/ChannelConnection.swift`; `ChannelSynchronization.swift`; `DisplayChannel.swift` | Implemented and tested locally: processed-message barriers, synchronized invalidation, independent display pixmap/GLZ IDs and bounded cancellation/teardown. [Contract and evidence](CHANNEL_SYNCHRONIZATION.md). Live acceptance pending. |
 | Video negotiation | `SpiceChannels/DisplayChannel.swift:57`, `:178`; `Tests/SpiceCodecsTests/VideoDecoderTests.swift:113` | Runtime hardware-supported H.264/H.265 plus MJPEG are advertised. VP8/VP9 are deliberately not advertised. Server encoder/profile compatibility still requires representative live streams. |
@@ -56,10 +63,11 @@ hard dependencies, acceptance gates and rules for advancing past a blocked slice
 | C3: truthful negotiation and media timing | Audit every advertised bit, connect playback minimum latency/actual device delay to multimedia time, and schedule/drop video frames appropriately. | Capability-to-handler matrix; timestamp wrap/reset, audio-route/rate changes, bounded buffers, A/V drift and stream-report validation. Verify newer STREAM_REPORT schema from pinned upstream source first. |
 | C4: monitor coverage | Consume monitor layouts and present individual heads from a single surface. | One/two heads on Linux and Windows, head unplug, scaling/Retina and correct pointer/display coordinates. |
 | C5: device / agent coverage | Exercise clipboard, file sending, USB/ISO/smartcard and audio on configured guests/hardware. | Positive and unavailable/denied cases, teardown/cancel and device ownership verified. Do not assume hardware support from wire tests. |
-| C6: measured efficiency | Deliver VT pixel buffers to Metal with fewer copies while retaining dirty-region/backpressure guarantees. | Baseline CPU/GPU/memory/frame-pacing measurements on the same VM/network, image correctness and sustained-load limits. |
+| C6: measured efficiency | Measure actual traffic, then optimize demonstrated hot paths while retaining image correctness and dirty-region/backpressure guarantees. | QUIC/GLZ fixture improvements and live functional checks are recorded below. Exact end-to-end gains are unproven; lower-copy VT delivery needs a representative measured workload. Earlier intermittent video-strip timing remains a focused wider-release test. |
 | Separate optional scope | Seamless migration, SASL, generic ports, WebDAV, bidirectional file transfer and broader USB transfer types. | Versioned protocol contracts, explicit product scope and separate security/permission review. No new libraries or entitlements without authorization. |
 
-These are reviewable implementation slices, not completed features. The historical
+These are reviewable scopes with different evidence levels, not a claim that every
+acceptance scenario is complete. The historical
 SPICE specification is useful for baseline rendering, ordering and multimedia time,
 but newer capability/stream/composite semantics need pinned protocol/schema evidence.
 
@@ -89,20 +97,24 @@ Ravada code-evidence links:
 [request identity and access](https://github.com/UPC/ravada/blob/9e1dd6b5a99e34975aba9c8b8a0d41924b3367b9/lib/Ravada/Request.pm),
 [display metadata](https://github.com/UPC/ravada/blob/9e1dd6b5a99e34975aba9c8b8a0d41924b3367b9/lib/Ravada/Front/Domain.pm).
 
-## Deployment validation still needed
+## Broader deployment validation
 
 - Obtain administrator-supplied versions for QEMU, spice-server, guest-agent and display
   drivers; VM channel/USB-slot/audio/monitor configuration; enabled streaming codecs;
   relevant Ravada user permissions and booking/provisioning policy. No server changes
   are required just to document these. Do not infer them from the Ravada version.
-- Validate clipboard text/PNG, Mac→guest file sending, playback/microphone, multiple
-  heads, ISO, a suitable USB device and smartcards on representative Linux/Windows
-  guests. Record actual negotiated availability and unavailable reasons, not secrets.
+- Extend the accepted clipboard, file sending, audio, virtual-head, ISO and eligible
+  USB checks to representative Linux/Windows guests and hardware. Physical smartcard
+  acceptance remains unavailable; two virtual heads on one physical ultrawide do not
+  establish multiple physical-monitor coverage. Record negotiated availability and
+  unavailable reasons, not secrets.
 - Capture sanitized evidence for unsupported draws, synchronization/cache behavior and
-  A/V timing before making performance/completeness claims. There is no reproducible
-  CPU/GPU/bandwidth baseline yet.
-- Phase 1–4 live acceptance proves the reported login/catalog/start/VDI/input/resize/
-  cancellation flows, not blanket protocol, device or media acceptance.
+  A/V timing before making broader performance/completeness claims. Live graphics
+  captures and process samples exist, but varied workload mixes do not establish a
+  controlled end-to-end speedup or bandwidth baseline.
+- Phases 1–6 and C4/C5 acceptance cover the reported scenarios on the tested
+  deployment, not blanket protocol, backend, device or media acceptance. Wider-release
+  timing checks are documented in [VIDEO_CLOCK_TIMING.md](VIDEO_CLOCK_TIMING.md).
 
 ## Official references
 
@@ -118,19 +130,28 @@ Ravada code-evidence links:
 GTK API documentation is a behavioral reference, not a dependency or permission to
 copy implementation. The client remains native Swift/Metal with no new libraries.
 
-### C6 measurement preparation
+### C6 measurements and local results
 
 An opt-in [graphics capture](VIDEO_MEASUREMENTS.md) now instruments the existing
 CPU-pixel pipeline without changing codec selection, scheduling or upload ownership.
 It distinguishes actual codecs, decode/copy/upload timings, scheduler outcomes,
-GPU completion and positive presentation timestamps. This is baseline tooling, not
-a reduced-copy implementation or evidence of a measured performance improvement.
-Live baseline remains pending; process CPU/memory require separate measurements.
+GPU completion and positive presentation timestamps. The collector itself is
+baseline tooling, not a reduced-copy implementation or performance improvement.
+Live reports and separate bounded process CPU/memory samples are recorded in the
+slice documents; their changing workloads limit direct comparisons.
 
-C6 has fixture-supported QUIC row-access and GLZ dictionary-index improvements
+C6 has fixture-supported [QUIC row-access](QUIC_ROW_ACCESS.md) and
+[GLZ dictionary-index](GLZ_WINDOW_INDEX.md) improvements
 with user-reported functional acceptance on the tested deployment. Live workload
 mix varies, so no exact end-to-end gain is claimed. The MJPEG compatibility slice
 adds bounded same-stream verified Huffman-table state for abbreviated baseline
-frames; synthetic pixel/lifecycle checks and live acceptance are recorded in
+frames; synthetic pixel/lifecycle checks and live decode results are recorded in
 [MJPEG_HUFFMAN_STATE.md](MJPEG_HUFFMAN_STATE.md). No guessed table definitions,
 external decoder dependency, or standalone JPEG/JPEG_ALPHA policy change is added.
+Subsequent [frame destination](VIDEO_FRAME_DESTINATION.md) and
+[texture ownership](GPU_TEXTURE_OWNERSHIP.md) corrections address independently
+reproduced defects; neither established the cause of the live strip artifact.
+[Signed-clock diagnostics](VIDEO_CLOCK_TIMING.md) change measurements only. Latest
+playback was reported working; no additional local capture is required. Preserve
+the unresolved timing limitation for wider-release testing. H.264/H.265 traffic
+was not exercised by these captures, and no zero-copy path is claimed.

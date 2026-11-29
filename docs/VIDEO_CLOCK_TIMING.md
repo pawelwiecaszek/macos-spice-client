@@ -1,5 +1,10 @@
 # C6 audio-enabled video-strip timing investigation
 
+Status updated 2026-11-29: latest normal-audio playback passed the user's functional
+check. The earlier intermittent artifact's cause remains unknown. At the user's
+direction, timing remains documented for focused testing with a wider release
+audience; no additional timing capture is a local completion gate.
+
 The user reports that the same playback worked with client guest audio disabled
 on 528a398. This comparison used only a volatile -playGuestAudio NO launch override;
 saved General/portal preferences were not edited. A normal relaunch restored audio.
@@ -49,8 +54,9 @@ errors and the signature verifies. Independent review approved bounded diagnosti
 clock selection/wrap preservation and privacy limits. The requested committed-
 negative-margin regression is included. This is an instrument-only change; no
 late threshold, playback latency estimate or rendering policy changed. A normal
-argument-free launch restored audio. Installed Phase 6 remains unchanged. The next
-capture must use audio enabled and exercise streamed video to provide evidence.
+argument-free launch restored audio. Installed Phase 6 remains unchanged at this
+checkpoint. Any future timing capture intended to investigate this artifact should
+use audio enabled and exercise streamed video.
 
 ## Latest live feedback
 
@@ -58,32 +64,47 @@ The user reports that everything appears to work properly with the normal-audio
 instrumented test build. Record this as a successful observed playback check,
 not proof that the earlier intermittent strip artifact is resolved: this slice
 changed diagnostics only. The v8 capture has not yet been supplied, so clock
-margins and exercised stream counts remain unverified. Keep the installed Phase 6
-application unchanged while collecting that evidence.
+margins and exercised stream counts remain unverified. This does not require a new
+capture before independent UI work or the separate installation/publication checkpoint.
 
-## Remaining acceptance gates
+## Focused wider-release validation
 
-- Obtain the v8 report from normal-audio playback. Confirm that streamed frames
-  were actually exercised before interpreting zero failures or timing margins.
+- Invite normal-audio sustained-playback checks across representative servers,
+  guests and display configurations. If a participant supplies a v8-or-later report,
+  confirm that streamed frames were exercised before interpreting zero failures or
+  timing margins. A workload using only ordinary drawing cannot validate this path.
+- Record whether displaced strips recur, whether pausing realigns them, and whether
+  audio/input remain usable. Keep successful runs alongside earlier failures. Share
+  content-free summaries and configuration facts; do not request connection files,
+  tickets, cookies or private desktop content.
 - Compare arrival/commit margins and audio-minus-main offsets before choosing any
   scheduling change. A successful repeat alone does not identify an intermittent
   regression's cause; retain the successful observation alongside earlier failures.
 - After any behavior change, repeat sustained playback, resize and input, then
   reconnect and shared-head lifecycle checks. The user has one physical monitor;
   virtual-head checks do not establish multiple physical-monitor coverage.
-- Before installation/publication, refresh required automated checks for the final
-  source and collect functional acceptance. Keep version/build numbers unchanged,
-  preserve the installed accepted bundle, and prepare the dependent C6 PR and
-  umbrella issue update only with explicit remaining limitations.
+
+These checks guide the focused release investigation; they do not require another
+local capture or establish a timing fix. Before any scheduling/calibration behavior
+change, obtain evidence that distinguishes clock authority, delay and frame ordering,
+then add a failing regression and repeat affected functional checks.
+
+## Separate installation and publication checkpoint
+
+Refresh required automated checks for the final source and collect acceptance for
+the delivered changes. Preserve the installed accepted bundle, keep version/build
+numbers unchanged, and describe this unresolved timing limitation in the dependent
+C6 PR and umbrella issue update. See [release validation](RELEASE_VALIDATION.md).
 
 Lower-copy video presentation remains a separately measured optimization; current
 decoder and texture correctness work does not establish a zero-copy path. The
-final Apple HIG audit follows the agreed functional work.
+final Apple HIG audit is in progress separately.
 
 ## User-directed continuation
 
-The user explicitly declined the additional timing report and requested that work
-continue. No further capture is required for advancing independent work. Latest
+The user explicitly declined the additional timing report, requested that work
+continue, and designated timing for wider-release testing. No further capture is
+required for local completion. Latest
 playback was reported working normally; the earlier intermittent artifact's cause
 and signed timing margins remain inconclusive. Do not describe instrumentation as
 a playback fix. Preserve this limitation in any C6 release notes.

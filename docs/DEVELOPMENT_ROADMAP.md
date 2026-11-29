@@ -1,8 +1,14 @@
 # Client development order
 
-Updated: 2026-11-21. Execution plan for remaining work; supersedes the original
-phase-number order. Phases 1–5 are accepted; Phase 5, including Help and channel
-synchronization, is installed. [Draft PR #4](https://github.com/pawelwiecaszek/macos-spice-client/pull/4) records its dependency stack.
+Updated: 2026-11-29. Execution plan and checkpoint history; supersedes the original
+phase-number order. Phases 1–6 and scoped C4/C5 checks are accepted on the tested
+deployment. Phase 6 build `6871dea` is installed and published as
+[draft PR #12](https://github.com/pawelwiecaszek/macos-spice-client/pull/12), dependent
+on #11. C6 includes measured QUIC/GLZ improvements and local MJPEG/correctness work;
+the macOS interface audit is in progress. Latest playback passed the user's
+functional check. At the user's direction, unresolved C6 video timing remains a
+focused wider-release test, not a required additional local capture. See the
+[release validation checklist](RELEASE_VALIDATION.md) for remaining release work.
 
 ## Requirements summary
 
@@ -17,8 +23,10 @@ Audit evidence, not marketing claims, determines whether a capability is complet
 
 ## Ordered implementation steps and acceptance gates
 
-The order below is the default delivery priority, not a claim that every row is a
-technical prerequisite for every later row. Implement one bounded slice at a time.
+The order below records the agreed delivery sequence, not a claim that every row is
+still unimplemented or a technical prerequisite for every later row. Source anchors
+describe the original gaps; the checkpoint history below records subsequent work.
+Implement one bounded slice at a time.
 
 | Order | Slice | Why here / reuse | Concrete completion gate |
 | --- | --- | --- | --- |
@@ -116,7 +124,11 @@ verify fixes without regressing SPICE input capture or active-session behavior.
   and performance measurements remain unknown until recorded; passing a launch is not
   acceptance of every SPICE feature.
 
-## Verification and next step
+## Implementation and acceptance checkpoint history
+
+The entries below preserve the status at each checkpoint. Later entries and the
+current summary above supersede earlier next-step, installed-build and pending-work
+statements; earlier test counts remain evidence for their own source checkpoint.
 
 C2 is implemented locally with wire, ordering, cancellation and cache-isolation
 regressions; see [the pinned contract and acceptance boundary](CHANNEL_SYNCHRONIZATION.md).
@@ -263,19 +275,30 @@ signed Release verification pass. User-reported functional acceptance covers all
 Cancel and positive paths on the tested Ravada 2.4.6 KVM deployment. Paused-VM
 Resume, force/reset and unverified backends/roles remain outside this acceptance.
 
-Next is C6's measured video-efficiency baseline, followed by only justified
-optimizations. The final Apple HIG audit remains scheduled after the agreed
-functional phases; optional extensions are separately scoped.
+At this checkpoint, next was C6's measured video-efficiency baseline, followed by
+only justified optimizations. Optional extensions remain separately scoped.
 
 C6 now has an opt-in [graphics measurement slice](VIDEO_MEASUREMENTS.md): bounded
 in-memory decode, scheduling, upload, GPU-completion and presentation aggregates,
-with explicit Session-menu capture/export. Live baseline and measured optimization
-remain pending; the accepted Phase 6 bundle stays installed.
+with explicit Session-menu capture/export. Subsequent live drawing-heavy workloads
+identified QUIC/GLZ resolution costs. [QUIC row access](QUIC_ROW_ACCESS.md) and
+[GLZ dictionary indexing](GLZ_WINDOW_INDEX.md) have measured fixture improvements
+and user-reported functional acceptance; changing live workload mixes do not prove
+an exact end-to-end gain. Bounded [MJPEG table compatibility](MJPEG_HUFFMAN_STATE.md)
+decoded all 4,737 frames in one live capture. Later visual artifacts prevented that
+capture from establishing presentation correctness. Separate
+[frame destination](VIDEO_FRAME_DESTINATION.md) and
+[texture ownership](GPU_TEXTURE_OWNERSHIP.md) fixes address reproduced defects but
+did not establish the artifact's cause. The accepted Phase 6 bundle stays installed.
 
 The user subsequently reported normal playback and explicitly declined another
 timing capture. Advance independent work without requesting it again: the
 [macOS interface audit](MACOS_INTERFACE_AUDIT.md) is now open. Existing C6 results
 justify QUIC/GLZ improvements, not an unexercised H.264/H.265 zero-copy rewrite.
 Defer that optimization; retain the intermittent artifact/timing uncertainty in
-the evidence ledger. Audit completion, C6 publication and installation remain
-separate checkpoints.
+the evidence ledger. [Signed-clock diagnostics](VIDEO_CLOCK_TIMING.md) preserve
+existing timing policy. The user has explicitly designated this unresolved timing
+investigation for focused wider-release testing; no further local capture is a
+completion gate. Continue the UI/accessibility audit and final source verification.
+Audit completion, C6 publication and installation remain separate checkpoints;
+the final [release checklist](RELEASE_VALIDATION.md) records evidence and gaps.
