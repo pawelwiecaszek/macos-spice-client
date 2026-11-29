@@ -13,6 +13,8 @@ final class MetalRenderer {
     struct QuadUniforms {
         var scale: SIMD2<Float>
         var offset: SIMD2<Float>
+        var uvScale = SIMD2<Float>(1, 1)
+        var uvOffset = SIMD2<Float>(0, 0)
     }
 
     let device: any MTLDevice
@@ -22,9 +24,31 @@ final class MetalRenderer {
     private let nearestSampler: any MTLSamplerState
     private let linearSampler: any MTLSamplerState
     private let log = Logger(subsystem: "com.pawelwiecaszek.spiceclient", category: "render")
+    var measurements: GraphicsMeasurements?
+    private let presentationTiming = GraphicsPresentationTiming()
+    private var previousSubmission: GraphicsMeasurements.Mark?
 
+    private(set) var surfaceAccess: SurfaceTextureAccess?
+    private var ownsSurface = true
     private(set) var surfaceTexture: (any MTLTexture)?
     private(set) var surfaceSize: (width: Int, height: Int) = (0, 0)
+    /// Surface-pixel crop for one head. Nil presents the full surface; an invalid
+    /// or wholly outside rectangle intentionally presents only the clear color.
+    var sourceRect: CGRect? { didSet { needsDisplay = true } }
+
+    var resolvedSourceRect: CGRect? {
+        let bounds = CGRect(x: 0, y: 0, width: surfaceSize.width, height: surfaceSize.height)
+        guard bounds.width > 0, bounds.height > 0 else { return nil }
+        guard let sourceRect else { return bounds }
+        guard sourceRect.origin.x.isFinite, sourceRect.origin.y.isFinite,
+              sourceRect.size.width.isFinite, sourceRect.size.height.isFinite,
+              sourceRect.size.width > 0, sourceRect.size.height > 0,
+              sourceRect.maxX.isFinite, sourceRect.maxY.isFinite else { return nil }
+        let clipped = sourceRect.intersection(bounds)
+        return clipped.isNull || clipped.isEmpty ? nil : clipped
+    }
+
+    var presentationSize: CGSize { resolvedSourceRect?.size ?? .zero }
 
     private var cursorTexture: (any MTLTexture)?
     private var cursorHotSpot = SIMD2<Float>(0, 0)
@@ -36,12 +60,13 @@ final class MetalRenderer {
 
     enum RendererError: Error { case noDevice, pipeline(String) }
 
-    init() throws {
+    init(measurements: GraphicsMeasurements? = nil) throws {
         guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else {
             throw RendererError.noDevice
         }
         self.device = device
         self.queue = queue
+        self.measurements = measurements
         queue.label = "SPICE presentation queue"
 
         guard let library = device.makeDefaultLibrary() else { throw RendererError.pipeline("no default library") }
@@ -95,31 +120,64 @@ final class MetalRenderer {
     // MARK: Surface updates
 
     func createSurface(width: Int, height: Int) {
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        ownsSurface = true
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: .bgra8Unorm, width: width, height: height, mipmapped: false)
         descriptor.usage = .shaderRead
         descriptor.storageMode = .shared
         surfaceTexture = device.makeTexture(descriptor: descriptor)
+        surfaceAccess = surfaceTexture.map { _ in SurfaceTextureAccess() }
         surfaceTexture?.label = "Primary surface \(width)x\(height)"
         surfaceSize = (width, height)
         needsDisplay = true
     }
 
     func destroySurface() {
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        surfaceAccess = nil
         surfaceTexture = nil
         surfaceSize = (0, 0)
         needsDisplay = true
     }
 
-    func apply(_ update: SurfaceUpdate) {
-        guard let texture = surfaceTexture else { return }
+    /// Heads on one SPICE surface share its upload texture. Only the owning
+    /// renderer applies updates; callers mark each adopting renderer dirty.
+    func adoptSurface(from renderer: MetalRenderer) {
+        guard device.registryID == renderer.device.registryID else {
+            destroySurface()
+            return
+        }
+        if self === renderer { return }
+        if ownsSurface { surfaceAccess?.retireUploads() }
+        ownsSurface = false
+        surfaceTexture = renderer.surfaceTexture
+        surfaceAccess = renderer.surfaceAccess
+        surfaceSize = renderer.surfaceSize
+        measurements = renderer.measurements
+        needsDisplay = true
+    }
+
+    func apply(_ update: SurfaceUpdate) async {
+        guard let texture = surfaceTexture, let access = surfaceAccess else { return }
         let rect = update.rect
         guard rect.left >= 0, rect.top >= 0, Int(rect.right) <= texture.width, Int(rect.bottom) <= texture.height,
               update.pixels.count == rect.width * rect.height else { return }
+        let measurements = measurements
+        let waitMark = measurements?.begin()
+        guard let upload = await access.beginWrite() else { return }
+        defer { upload.finish() }
+        guard !Task.isCancelled, !access.snapshot().retired, surfaceTexture === texture, surfaceAccess === access else { return }
+        measurements?.record(.textureOwnershipWait, since: waitMark)
+        measurements?.record(.handoff, since: update.measurement)
         update.pixels.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
+            let mark = measurements?.begin()
             texture.replace(region: MTLRegionMake2D(Int(rect.left), Int(rect.top), rect.width, rect.height),
                             mipmapLevel: 0, withBytes: base, bytesPerRow: rect.width * 4)
+            measurements?.record(.textureUpload, since: mark)
+            measurements?.increment(.uploadCount, using: mark)
+            measurements?.increment(.uploadBytes, by: UInt64(bytes.count), using: mark)
         }
         needsDisplay = true
     }
@@ -152,10 +210,11 @@ final class MetalRenderer {
 
     /// Where the surface lands in a drawable of `size` pixels (aspect fit, centred).
     func surfaceFrame(in size: CGSize) -> CGRect {
-        let (w, h) = surfaceSize
-        guard w > 0, h > 0, size.width > 0, size.height > 0 else { return .zero }
-        let scale = min(size.width / CGFloat(w), size.height / CGFloat(h))
-        let width = CGFloat(w) * scale, height = CGFloat(h) * scale
+        let source = presentationSize
+        guard source.width > 0, source.height > 0, size.width.isFinite, size.height.isFinite,
+              size.width > 0, size.height > 0 else { return .zero }
+        let scale = min(size.width / source.width, size.height / source.height)
+        let width = source.width * scale, height = source.height * scale
         return CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2, width: width, height: height)
     }
 
@@ -171,9 +230,38 @@ final class MetalRenderer {
 
     func draw(in layer: CAMetalLayer) {
         guard needsDisplay else { return }
+        let measurements = measurements
+        let mark = measurements?.begin()
+        measurements?.increment(.drawAttempts, using: mark)
         let size = layer.drawableSize
-        guard size.width > 0, size.height > 0, let drawable = layer.nextDrawable(),
-              let commandBuffer = queue.makeCommandBuffer() else { return }
+        guard size.width > 0, size.height > 0 else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
+        let drawableMark = measurements?.begin()
+        let drawable = layer.nextDrawable()
+        measurements?.record(.drawableWait, since: drawableMark)
+        guard let drawable else {
+            measurements?.increment(.noDrawable, using: mark)
+            return
+        }
+        let encodeMark = measurements?.begin()
+        guard let commandBuffer = queue.makeCommandBuffer() else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
+        let sampledTexture = surfaceTexture
+        let sampledSource = resolvedSourceRect
+        let surfaceRead: SurfaceTextureAccess.ReadLease?
+        if sampledTexture != nil, sampledSource != nil {
+            guard let access = surfaceAccess, let read = access.tryBeginRead() else {
+                measurements?.increment(.textureReadDeferrals, using: mark)
+                return
+            }
+            surfaceRead = read
+        } else { surfaceRead = nil }
+        var submitted = false
+        defer { if !submitted { surfaceRead?.finish() } }
         needsDisplay = false
         commandBuffer.label = "Present frame"
 
@@ -182,36 +270,78 @@ final class MetalRenderer {
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else {
+            measurements?.increment(.drawSetupFailures, using: mark)
+            return
+        }
         encoder.label = "Surface pass"
 
-        if let texture = surfaceTexture {
+        if let texture = sampledTexture, let source = sampledSource {
             let frame = surfaceFrame(in: size)
             var quad = uniforms(for: frame, in: size)
-            let exact = abs(frame.width - CGFloat(texture.width)) < 0.5 && abs(frame.height - CGFloat(texture.height)) < 0.5
+            quad.uvScale = SIMD2(Float(source.width / CGFloat(texture.width)), Float(source.height / CGFloat(texture.height)))
+            quad.uvOffset = SIMD2(Float(source.minX / CGFloat(texture.width)), Float(source.minY / CGFloat(texture.height)))
+            let exact = abs(frame.width - source.width) < 0.5 && abs(frame.height - source.height) < 0.5
             encoder.setRenderPipelineState(surfacePipeline)
             encoder.setVertexBytes(&quad, length: MemoryLayout<QuadUniforms>.stride, index: 0)
+            encoder.setFragmentBytes(&quad, length: MemoryLayout<QuadUniforms>.stride, index: 0)
             encoder.setFragmentTexture(texture, index: 0)
             encoder.setFragmentSamplerState(exact ? nearestSampler : linearSampler, index: 0)
             encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
 
             if showsCursorOverlay, let cursor = cursorTexture {
-                let scale = frame.width / CGFloat(texture.width)
-                let origin = SIMD2<Float>(cursorPosition.x - cursorHotSpot.x, cursorPosition.y - cursorHotSpot.y)
-                let cursorFrame = CGRect(x: frame.minX + CGFloat(origin.x) * scale,
-                                         y: frame.minY + CGFloat(origin.y) * scale,
+                let scale = frame.width / source.width
+                let cursorFrame = CGRect(x: frame.minX + (CGFloat(cursorPosition.x - cursorHotSpot.x) - source.minX) * scale,
+                                         y: frame.minY + (CGFloat(cursorPosition.y - cursorHotSpot.y) - source.minY) * scale,
                                          width: CGFloat(cursor.width) * scale,
                                          height: CGFloat(cursor.height) * scale)
                 var cursorQuad = uniforms(for: cursorFrame, in: size)
-                encoder.setRenderPipelineState(cursorPipeline)
-                encoder.setVertexBytes(&cursorQuad, length: MemoryLayout<QuadUniforms>.stride, index: 0)
-                encoder.setFragmentTexture(cursor, index: 0)
-                encoder.setFragmentSamplerState(nearestSampler, index: 0)
-                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+                // Clip to the head's fitted image, including cursor hotspots that
+                // place part of its image outside the head or into letterboxing.
+                let left = max(0, Int(ceil(frame.minX))), top = max(0, Int(ceil(frame.minY)))
+                let right = min(drawable.texture.width, Int(floor(frame.maxX)))
+                let bottom = min(drawable.texture.height, Int(floor(frame.maxY)))
+                if right > left, bottom > top {
+                    encoder.setScissorRect(MTLScissorRect(x: left, y: top, width: right - left, height: bottom - top))
+                    encoder.setRenderPipelineState(cursorPipeline)
+                    encoder.setVertexBytes(&cursorQuad, length: MemoryLayout<QuadUniforms>.stride, index: 0)
+                    encoder.setFragmentTexture(cursor, index: 0)
+                    encoder.setFragmentSamplerState(nearestSampler, index: 0)
+                    encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+                }
             }
         }
         encoder.endEncoding()
+        // CPU texture replacement must wait for every head's GPU reader, even
+        // when diagnostics are disabled or the command buffer ends with an error.
+        if let surfaceRead { commandBuffer.addCompletedHandler { _ in surfaceRead.finish() } }
+        if let measurements, let mark {
+            let presentationTiming = presentationTiming
+            let submittedAt = CACurrentMediaTime()
+            commandBuffer.addCompletedHandler { buffer in
+                if buffer.status == .completed {
+                    measurements.increment(.gpuCompleted, using: mark)
+                    let start = buffer.gpuStartTime, end = buffer.gpuEndTime
+                    if start.isFinite, end.isFinite, start > 0, end >= start {
+                        measurements.record(.gpuExecution, seconds: end - start, using: mark)
+                    } else { measurements.increment(.gpuTimingUnavailable, using: mark) }
+                } else if buffer.status == .error {
+                    measurements.increment(.gpuFailed, using: mark)
+                }
+            }
+            drawable.addPresentedHandler { presented in
+                presentationTiming.presented(at: presented.presentedTime, submittedAt: submittedAt,
+                                             measurements: measurements, mark: mark)
+            }
+        }
         commandBuffer.present(drawable)
+        submitted = true
         commandBuffer.commit()
+        measurements?.record(.encodeSubmit, since: encodeMark)
+        measurements?.increment(.submissions, using: mark)
+        if let mark, let previousSubmission, mark.sameCapture(as: previousSubmission) {
+            measurements?.record(.submissionInterval, since: previousSubmission)
+        }
+        previousSubmission = measurements?.begin()
     }
 }
