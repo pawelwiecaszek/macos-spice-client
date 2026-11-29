@@ -316,3 +316,26 @@ there are no Swift compiler warnings. Independent source review approved the
 preference binding and isolated fixture after the test assertions were corrected.
 Saved-profile persistence and main-window/draft-preserving navigation regressions
 also pass after the final control changes.
+
+## Final Settings appearance check
+
+A window-only Light-appearance capture confirms the new primary callout text
+wraps within the native grouped form without a visible overlap at the default
+window size. This observation does not clear the automated contrast findings.
+Retained Light/Dark scenarios capture General and Saved Portals and exercise the
+saved-portal picker by opening its menu and selecting New Portal. They use an
+isolated empty profile store and do not alter General preferences.
+
+Attempts to assert keyboard activation by sending Space directly to the picker
+did not establish focus; a Return-based menu-dismissal assertion also failed.
+Neither is counted as keyboard acceptance. Full Keyboard Access and VoiceOver
+speech/traversal remain manual coverage gaps. No global accessibility or keyboard
+settings were changed to make tests pass. The generated-group, picker-action and
+contrast findings remain explicitly unresolved; the standard fullscreen-control
+finding alone has a reproduced plain-AppKit baseline.
+
+Both final appearance/picker-action scenarios pass. Window-only Light and Dark
+Saved Portals previews show native grouped sections, readable labels and distinct
+three-state segments; actions below the viewport remain reachable by scrolling.
+Independent review approved the test scope. These test/documentation-only changes
+reuse the previously verified Release bundle; application source is unchanged.

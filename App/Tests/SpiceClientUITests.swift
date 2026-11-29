@@ -15,6 +15,47 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testSettingsAndPortalPickerInLightAppearance() throws {
+        try checkSettingsAndPortalPicker(appearance: "Light")
+    }
+
+    @MainActor
+    func testSettingsAndPortalPickerInDarkAppearance() throws {
+        try checkSettingsAndPortalPicker(appearance: "Dark")
+    }
+
+    @MainActor
+    private func checkSettingsAndPortalPicker(appearance: String) throws {
+        let app = makeApp()
+        app.launchEnvironment["SPICE_UI_TEST_APPEARANCE"] = appearance
+        app.launch()
+        XCTAssertTrue(app.buttons["showMainSettings"].waitForExistence(timeout: 10))
+        app.buttons["showMainSettings"].click()
+        app.activate()
+        let window = app.windows["connectionsWindow"]
+        window.hover()
+        let general = XCTAttachment(screenshot: window.screenshot())
+        general.name = "Settings \(appearance) window only"
+        general.lifetime = .keepAlways
+        add(general)
+        app.buttons["showPortalProfiles"].click()
+        let picker = app.popUpButtons["ravadaSavedPortalPicker"]
+        XCTAssertTrue(picker.waitForExistence(timeout: 10))
+        // Exercise the native menu action directly. Full Keyboard Access
+        // and VoiceOver traversal require separate manual coverage.
+        picker.click()
+        XCTAssertTrue(app.menuItems["New Portal"].waitForExistence(timeout: 5))
+        app.menuItems["New Portal"].click()
+        XCTAssertTrue(app.textFields["ravadaPortalNameField"].isHittable)
+        window.hover()
+        let portals = XCTAttachment(screenshot: window.screenshot())
+        portals.name = "Saved Portals \(appearance) window only"
+        portals.lifetime = .keepAlways
+        add(portals)
+        XCTAssertEqual(app.windows.count, 1)
+    }
+
+    @MainActor
     func testPortalPreferenceSegmentsKeepThreeExplicitChoices() throws {
         let app = makeApp()
         app.launch()
