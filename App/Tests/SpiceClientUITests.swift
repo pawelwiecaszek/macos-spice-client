@@ -15,6 +15,46 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testHelpContrastAndSearchNameInLightAppearance() throws {
+        try auditHelp(appearance: "Light")
+    }
+
+    @MainActor
+    func testHelpContrastAndSearchNameInDarkAppearance() throws {
+        try auditHelp(appearance: "Dark")
+    }
+
+    @MainActor
+    private func auditHelp(appearance: String) throws {
+        let app = makeApp()
+        app.launchEnvironment["SPICE_UI_TEST_APPEARANCE"] = appearance
+        app.launch()
+        XCTAssertTrue(app.buttons["Open Connection File…"].waitForExistence(timeout: 10))
+        app.typeKey("?", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.textFields["clientHelpSearch"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.textFields["clientHelpSearch"].label, "Search Help")
+        XCTAssertTrue(app.outlines["Help topics"].exists)
+        let window = app.windows["connectionsWindow"]
+        app.activate()
+        window.hover()
+        let screenshot = XCTAttachment(screenshot: window.screenshot())
+        screenshot.name = "Help \(appearance) appearance"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.activate()
+        // Hovering a topic can cover the following row with a native tooltip.
+        window.hover()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        try app.performAccessibilityAudit(for: .contrast)
+        app.descendants(matching: .any)["clientHelpTopic-sharing"].firstMatch.click()
+        XCTAssertTrue(app.staticTexts["Clipboard"].waitForExistence(timeout: 10))
+        app.activate()
+        window.hover()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 5))
+        try app.performAccessibilityAudit(for: .contrast)
+    }
+
+    @MainActor
     func testConnectionsDescriptionsAndContrastInLightAppearance() throws {
         try auditConnections(appearance: "Light")
     }
@@ -265,9 +305,28 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testHelpShortcutReopensCollapsedSidebar() throws {
+        let app = makeApp()
+        app.launch()
+        XCTAssertTrue(app.buttons["Open Connection File…"].waitForExistence(timeout: 10))
+        app.typeKey("?", modifierFlags: [.command, .shift])
+        let search = app.textFields["clientHelpSearch"]
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        let toggle = app.buttons["toggleHelpTopics"]
+        XCTAssertTrue(toggle.exists)
+        toggle.click()
+        XCTAssertFalse(search.isHittable)
+        app.typeKey("?", modifierFlags: [.command, .shift])
+        app.typeText("clipboard")
+        XCTAssertEqual(search.value as? String, "clipboard")
+        XCTAssertEqual(app.windows.count, 1)
+    }
+
+    @MainActor
     func testHelpShortcutAcceptsTypingAndRefocusesSearch() throws {
         let app = makeApp()
         app.launch()
+        XCTAssertTrue(app.buttons["Open Connection File…"].waitForExistence(timeout: 10))
         app.typeKey("?", modifierFlags: [.command, .shift])
         let search = app.textFields["clientHelpSearch"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))

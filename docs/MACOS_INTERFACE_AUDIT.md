@@ -164,7 +164,8 @@ Installed app and version/build numbers remain unchanged.
 
 Remaining probe findings needing targeted reproduction and correction:
 
-- Help sidebar contrast and an unnamed content group.
+- Help's unnamed framework-generated groups. Focused contrast and search naming
+  are addressed in the native Help checkpoint below; full descriptions remain open.
 - Saved Portals picker/action findings and a Settings content-group description.
 - A parent/child mismatch beneath the standard AppKit fullscreen window button.
   Its location is known, but framework ownership is not proof it is harmless;
@@ -211,6 +212,64 @@ Release builds with Swift warnings treated as errors, its signature verifies, an
 independent review approved the final layout. Live Proxmox catalog appearance and
 the broader accessibility findings remain unverified. Version/build numbers and
 the installed accepted application are unchanged.
+
+## Native Help sidebar, reading text and keyboard recovery
+
+Checkpoint resumed 2026-11-29 with fresh verification after temporary test logs
+from the earlier investigation were cleared.
+
+Help now uses native `NavigationSplitView` sidebar/detail composition instead of
+`HSplitView`, preserving the existing topic selection, filtering, offline articles
+and explicit links. The named Search Help field and Help topics outline expose
+their purpose independently of placeholders. The sidebar uses system topic labels
+with scalable 14-point bold titles and full-title tooltips; articles use scalable
+15-point reading text and 16-point
+section headings. Unselected topic text uses semantic primary ink directly on the
+Text; selected rows keep native adaptive selection styling. Reading surfaces use
+system background styles, without hard-coded Light/Dark colors.
+
+The explicit native sidebar toolbar control binds to column visibility. The
+default sidebar item is removed to prevent duplicate controls in hosts that add
+one automatically. No new global keyboard shortcut is installed. Reopening Help
+restores both columns and Search focus. A collapse/reopen regression reproduced
+lost typing focus before the lifecycle task correction. A task keyed to the Help
+request clears focus, restores the sidebar and yields before requesting focus;
+cancellation prevents a late request after leaving Help.
+
+The retained tests check contrast in Light and Dark appearances, both Getting
+Started and a selected Clipboard & Files article, plus explicit Search/outline
+names. They contain no issue filtering. These are **contrast and named-control
+checks**, not a complete accessibility-description audit. Broader probes still
+report two unnamed framework-generated container groups in each appearance.
+Those findings remain open. Inner labels do not name an enclosing generated
+group; no private-wrapper interception or synthetic accessibility replacement is
+retained. Apple documents the distinction between
+[contained accessibility elements](https://developer.apple.com/documentation/swiftui/accessibilitychildbehavior/contain)
+and the selectable sidebar/detail behavior of
+[NavigationSplitView](https://developer.apple.com/documentation/swiftui/navigationsplitview).
+
+An intermittent contrast failure's automatic element screenshot showed a topic
+tooltip covering the Devices row being audited. The tests now move the pointer
+into the article area before screenshots and each contrast audit. They also wait
+for the initial Connections controls before sending the Help shortcut, avoiding
+input before app setup completes. These establish test preconditions; they do not
+filter findings, alter production tooltip behavior or replace contrast checks
+with snapshot measurements.
+
+The native window/controller, VDI ownership, portal lifetime rules and saved
+settings are unchanged. Offline Help describes the sidebar control and restored
+Search behavior. Full VoiceOver traversal/speech, all-topic contrast, enlarged-text
+acceptance and the outstanding Settings/window-control findings remain separate.
+
+Fresh verification on 2026-11-29 passes 484 core tests, 226 hosted tests and seven
+targeted UI scenarios. Light and Dark checks each also passed three consecutive
+runs with the pointer precondition. The final preferred sidebar width was increased
+to 280 points after preview inspection showed truncated default topic names;
+both appearance checks, compact-window reachability and the full seven-scenario
+UI selection passed again afterward. Release build, Xcode analysis, bundle signature
+and independent source review pass. An initial UI-runner automation startup timeout
+occurred before any UI test; a UI-only retry completed successfully without system
+setting changes. No installed application, version/build number or remote PR changed.
 
 ## C6 boundary
 
