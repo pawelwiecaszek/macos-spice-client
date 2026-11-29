@@ -2,9 +2,9 @@
 
 Updated: 2026-11-29. This checklist separates delivered behavior, remaining local
 verification and broader testing. It does not authorize public posting or declare
-full SPICE parity or complete Apple HIG compliance. Installed accepted Phase 6 is
-build `6871dea`; later C6 and interface changes remain local. Version 0.1/build 1
-remain unchanged.
+full SPICE parity or complete Apple HIG compliance. The accepted C6/interface Release candidate was installed on 2026-11-29
+after the live smoke check (application source `40fd202`, acceptance checkpoint
+`e853927`). Public PRs remain at Phase 6; version 0.1/build 1 remain unchanged.
 
 ## Delivered and observed
 
@@ -31,14 +31,14 @@ remain unchanged.
 
 ## Remaining local completion checks
 
-- [ ] Resolve or explicitly document outstanding interface findings in the
+- [x] Resolve or explicitly document outstanding interface findings in the
   [interface audit](MACOS_INTERFACE_AUDIT.md), including Settings, generated
   accessibility groups and standard window controls. Keep framework findings and
   app-owned defects distinct; do not suppress findings to claim compliance.
 - [ ] Complete applicable keyboard/focus, VoiceOver traversal/speech, text sizing,
   appearance/contrast and session-control checks. Record unavailable live Proxmox
   appearance or hardware coverage explicitly instead of claiming it passed.
-- [ ] Freeze final source, run required core/hosted checks and a warning-clean app
+- [x] Freeze final source, run required core/hosted checks and a warning-clean app
   build, then targeted UI/analysis and independent review for the delivered changes.
   Repeat only checks affected by subsequent changes or unresolved failures.
 - [ ] Confirm affected main-window, portal, desktop, Settings, Help and VDI flows;
@@ -82,3 +82,16 @@ types are separate optional features. They are not unfinished promises for this
 release. Ravada portal fallback and existing Proxmox/manual `.vv` entry points remain
 part of the client. Common SPICE improvements benefit all of these entry points;
 Ravada-specific broker actions do not imply equivalent Proxmox changes.
+
+## Installed checkpoint (2026-11-29)
+
+The verified Release bundle is installed at `/Applications/MacOS Spice Client.app`.
+The existing installed process was checked absent before replacement; the running
+test-candidate session was left untouched. The previous bundle was archived as
+`~/Library/Application Support/MacOS Spice Client/Backups/Installed-app-before-interface-20261129-101855.zip`.
+Deep strict signature verification and executable SHA-256 comparison passed after
+installation: `55fe6eb875cacd2f7a2ae1b3f458bfd6f164aa92bb9d9cab46eefbe68aef814f`.
+The application source is unchanged since `40fd202`; later checkpoints add tests
+and documentation. Manual assistive-technology coverage and unresolved automated
+audit findings remain explicit limitations. Incremental PR preparation/publication
+and the umbrella issue update remain separate pending work.

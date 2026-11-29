@@ -2,10 +2,13 @@
 
 Updated: 2026-11-29. Execution plan and checkpoint history; supersedes the original
 phase-number order. Phases 1–6 and scoped C4/C5 checks are accepted on the tested
-deployment. Phase 6 build `6871dea` is installed and published as
+deployment. Phase 6 is published as
 [draft PR #12](https://github.com/pawelwiecaszek/macos-spice-client/pull/12), dependent
 on #11. C6 includes measured QUIC/GLZ improvements and local MJPEG/correctness work;
-the macOS interface audit is in progress. Latest playback passed the user's
+the macOS interface audit has delivered native UI improvements with documented
+accessibility limits. The accepted C6/interface candidate is installed (application
+source `40fd202`, acceptance `e853927`); these changes are not yet published.
+Latest playback passed the user's
 functional check. At the user's direction, unresolved C6 video timing remains a
 focused wider-release test, not a required additional local capture. See the
 [release validation checklist](RELEASE_VALIDATION.md) for remaining release work.
