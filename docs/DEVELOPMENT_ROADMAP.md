@@ -7,7 +7,8 @@ deployment. Phase 6 is published as
 on #11. C6 includes measured QUIC/GLZ improvements and local MJPEG/correctness work;
 the macOS interface audit has delivered native UI improvements with documented
 accessibility limits. The accepted C6/interface candidate is installed (application
-source `40fd202`, acceptance `e853927`); these changes are not yet published.
+source `40fd202`, acceptance `e853927`); published as dependent draft [#13](https://github.com/pawelwiecaszek/macos-spice-client/pull/13)
+and [#14](https://github.com/pawelwiecaszek/macos-spice-client/pull/14).
 Latest playback passed the user's
 functional check. At the user's direction, unresolved C6 video timing remains a
 focused wider-release test, not a required additional local capture. See the
@@ -305,3 +306,13 @@ investigation for focused wider-release testing; no further local capture is a
 completion gate. Continue the UI/accessibility audit and final source verification.
 Audit completion, C6 publication and installation remain separate checkpoints;
 the final [release checklist](RELEASE_VALIDATION.md) records evidence and gaps.
+
+## C6/interface submission checkpoint (2026-11-29)
+
+Draft #13 publishes C6 through `4160bb0` above #12; draft #14 publishes the native
+interface above that C6 checkpoint. Both target main and explicitly explain the
+unmerged dependency stack with incremental comparisons. Tracking issue #7 was
+updated in place with validation, installed status, timing/accessibility limits
+and an offer of ongoing maintenance help. No ownership transfer, review deadline,
+cumulative merge or issue closure is requested. Published heads, descriptions and
+the issue body were read back and verified.

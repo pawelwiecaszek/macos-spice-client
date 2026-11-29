@@ -4,7 +4,8 @@ Updated: 2026-11-29. This checklist separates delivered behavior, remaining loca
 verification and broader testing. It does not authorize public posting or declare
 full SPICE parity or complete Apple HIG compliance. The accepted C6/interface Release candidate was installed on 2026-11-29
 after the live smoke check (application source `40fd202`, acceptance checkpoint
-`e853927`). Public PRs remain at Phase 6; version 0.1/build 1 remain unchanged.
+`e853927`). C6 and native interface are now published as dependent drafts #13 and #14;
+version 0.1/build 1 remain unchanged.
 
 ## Delivered and observed
 
@@ -93,5 +94,7 @@ Deep strict signature verification and executable SHA-256 comparison passed afte
 installation: `55fe6eb875cacd2f7a2ae1b3f458bfd6f164aa92bb9d9cab46eefbe68aef814f`.
 The application source is unchanged since `40fd202`; later checkpoints add tests
 and documentation. Manual assistive-technology coverage and unresolved automated
-audit findings remain explicit limitations. Incremental PR preparation/publication
-and the umbrella issue update remain separate pending work.
+audit findings remain explicit limitations. Incremental drafts [#13](https://github.com/pawelwiecaszek/macos-spice-client/pull/13)
+and [#14](https://github.com/pawelwiecaszek/macos-spice-client/pull/14) are published;
+the umbrella issue was updated in place. Review/rebasing and wider-release
+validation remain pending; publication does not mean upstream acceptance.
