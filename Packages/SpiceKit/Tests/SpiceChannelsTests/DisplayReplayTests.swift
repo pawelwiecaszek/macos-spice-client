@@ -17,12 +17,12 @@ struct DisplayReplayTests {
     }
 
     /// Feeds a capture to a display channel; returns the final primary surface.
-    static func replay(_ name: String) async throws -> (PixelBuffer, errors: Int) {
+    static func replay(_ name: String, measurements: GraphicsMeasurements? = nil) async throws -> (PixelBuffer, errors: Int) {
         let (client, server) = await MemoryByteStream.pair()
         let connection = ChannelConnection(type: .display, id: 0, stream: client,
                                            serverCaps: CapabilitySet(bits: [DisplayCapability.prefCompression.rawValue]))
         let (events, sink) = AsyncStream<DisplayEvent>.makeStream()
-        let display = DisplayChannel(connection: connection, events: sink)
+        let display = DisplayChannel(connection: connection, events: sink, measurements: measurements)
         let drain = Task { for await _ in events {} }
         let loop = Task { try await display.run() }
         // The capture, then a PING: once the client's PONG arrives every message before it
@@ -40,6 +40,20 @@ struct DisplayReplayTests {
         drain.cancel()
         let surface = try #require(await display.primarySurface())
         return (surface, await display.decodeErrorCount)
+    }
+
+    @Test func realImagesHaveMatchingPerCodecTimingCounts() async throws {
+        let measurements = GraphicsMeasurements()
+        measurements.start()
+        let (_, errors) = try await Self.replay("auto-glz.bin", measurements: measurements)
+        #expect(errors == 0)
+        let snapshot = measurements.snapshot()
+        #expect(snapshot.counters[.imageGLZ, default: 0] > 0)
+        #expect(snapshot.timings[.glzResolve]?.count == snapshot.counters[.imageGLZ])
+        #expect(snapshot.timings[.quicResolve]?.count ?? 0 == snapshot.counters[.imageQUIC, default: 0])
+        let split = [GraphicsMeasurements.Stage.glzResolve, .quicResolve, .otherImageResolve]
+            .reduce(UInt64(0)) { $0 + (snapshot.timings[$1]?.count ?? 0) }
+        #expect(split == snapshot.timings[.imageResolve]?.count)
     }
 
     @Test(arguments: ["lz4.bin", "glz.bin", "auto-glz.bin"])
