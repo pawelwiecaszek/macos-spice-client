@@ -393,6 +393,15 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testHelpShortcutUsingSlashKeyWithCommandAndShift() throws {
+        let app = makeApp()
+        app.launch()
+        XCTAssertTrue(app.buttons["Open Connection File…"].waitForExistence(timeout: 10))
+        app.typeKey("/", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.textFields["clientHelpSearch"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testHelpShortcutReopensCollapsedSidebar() throws {
         let app = makeApp()
         app.launch()

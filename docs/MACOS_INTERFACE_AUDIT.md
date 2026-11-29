@@ -339,3 +339,12 @@ Saved Portals previews show native grouped sections, readable labels and distinc
 three-state segments; actions below the viewport remain reachable by scrolling.
 Independent review approved the test scope. These test/documentation-only changes
 reuse the previously verified Release bundle; application source is unchanged.
+
+## Live smoke acceptance
+
+The user accepted Settings/portal readability, scrolling, Ravada connection, resize
+and navigation. Help menu and search worked. The reported Help shortcut failure
+was traced to omitting Shift; no application fix was needed. A new UI regression
+sends the slash key with Command+Shift and passes, complementing the earlier
+question-mark-character tests. This is ordinary smoke acceptance, not VoiceOver
+or Full Keyboard Access acceptance. The documented audit limitations remain.
