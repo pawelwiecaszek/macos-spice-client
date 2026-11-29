@@ -67,6 +67,7 @@ struct SettingsView: View {
             Tab("Downloads", systemImage: "arrow.down.doc", value: 3) { DownloadSettingsView() }
         }
         .frame(width: 600)
+        .accessibilityLabel("Client Settings")
         // Sent here from a session's Power menu: go straight to the Proxmox tab.
         .onChange(of: ProxmoxStore.shared.pendingHost, initial: true) { _, host in
             if host != nil { settings.selectedSettingsTab = 1 }
@@ -78,36 +79,42 @@ struct SettingsView: View {
             Section("Keyboard") {
                 Toggle("Send ⌘ to the guest as the Windows key", isOn: $settings.sendCommandKeyToGuest)
                 Text("⌘Q, ⌘W, ⌘H, ⌘Tab and ⌘Space always stay with macOS. Applies to new sessions.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("Display") {
                 Toggle("Resize the guest to fit the window", isOn: $settings.resizeGuestWithWindow)
                 Toggle("Use Retina resolution (one guest pixel per screen pixel)", isOn: $settings.useRetinaResolution)
                 Text("Resizing needs the SPICE guest agent (spice-vdagent) in the virtual machine.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("Audio") {
                 Toggle("Play the virtual machine’s sound", isOn: $settings.playGuestAudio)
                 Text("Applies to new sessions. The microphone is off in every session until you switch it on in the toolbar.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("Connection") {
                 Toggle("Reconnect automatically when the connection drops", isOn: $settings.reconnectAutomatically)
                 Text("Retries for about two minutes, waiting while the Mac is offline. Proxmox sessions get a fresh ticket through the API (needs the server under Proxmox); a downloaded connection file’s ticket works only once.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Section("Clipboard") {
                 Toggle("Share the clipboard with virtual machines", isOn: $settings.shareClipboard)
                 Text("Off by default. When on, text and images you copy are shared both ways, and the virtual machine can read your Mac clipboard while its window is active — including what you copied before connecting. Needs spice-vdagent in the guest.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .font(.callout)
+                    .foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)
         .padding()
+        .accessibilityLabel("General settings")
     }
 }

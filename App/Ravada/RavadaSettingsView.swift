@@ -27,6 +27,7 @@ struct RavadaSettingsView: View {
                             .tag(Optional(profile.id))
                     }
                 }
+                .accessibilityLabel("Saved Portal")
                 .accessibilityIdentifier("ravadaSavedPortalPicker")
                 Button("New Portal") { newProfile() }
                     .disabled(!store.canModify || store.profiles.count >= RavadaPortalStore.maxProfiles)
@@ -47,13 +48,15 @@ struct RavadaSettingsView: View {
                 Toggle("Favorite portal", isOn: $draft.isFavorite)
                     .accessibilityIdentifier("ravadaPortalFavorite")
                 Text("Favorites appear on the welcome screen. Changes apply when you save or open the portal.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .disabled(!store.canModify)
             Section("Session Preferences") {
                 RavadaPortalPreferencesView(preferences: $draft.preferences)
                 Text("Applies to new VDI sessions from this portal. General settings and running sessions are unchanged.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .disabled(!store.canModify)
             Section {
@@ -81,7 +84,8 @@ struct RavadaSettingsView: View {
                     .disabled(!store.canModify)
                 }
                 Text("Each saved portal has its own browser login. Clear Portal Login removes only that profile’s browser data; it does not shut down a running desktop.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(.callout).foregroundStyle(Color.primary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .formStyle(.grouped)

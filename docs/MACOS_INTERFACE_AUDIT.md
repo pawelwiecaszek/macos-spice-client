@@ -281,3 +281,38 @@ increase copy-on-write retention and weaken bounded update ownership. C6's lates
 playback check passed, while earlier intermittent strip alignment and signed-clock
 measurements remain inconclusive. This independent audit does not close those gaps
 or authorize replacing the installed accepted Phase 6 bundle by default.
+
+## Settings controls and native window baseline (2026-11-29)
+
+Portal session overrides now use named native segmented controls for the three
+states: Use General setting, On and Off. This removes the five missing-action
+findings seen with pop-up pickers. General and portal explanatory text uses
+larger callout text, primary color and wrapping. These are readability changes;
+they do not change preference inheritance, login stores or running sessions.
+The saved-portal selector remains a native picker: replacing it with a Menu did
+not remove its automated missing-action finding and added no useful behavior.
+
+The broader Settings probe still reports an unnamed generated group, the saved
+portal picker's action, and contrast findings on some form labels/instructions,
+even after activating the app explicitly. These remain unresolved audit findings;
+this checkpoint does not claim Settings passes a full accessibility audit.
+Actual VoiceOver speech/traversal and enlarged-text usability still need manual
+coverage. No synthetic actions or private hierarchy patches were added.
+
+A DEBUG-only, isolated-test fixture creates a plain AppKit window with standard
+window buttons and a compact native toolbar. The parent/child audit reproduces
+the fullscreen-button group finding there as well as in the client. The retained
+comparison permits only a group contained within the standard fullscreen button;
+any content or unrelated chrome finding still fails. This is an explicit native
+baseline exception, not an unfiltered audit pass or proof of VoiceOver usability.
+The fixture requires the private UI-test defaults-suite prefix and is absent from
+Release. Version/build and the installed accepted application remain unchanged.
+
+Verification: 484 standalone core tests, 226 hosted tests and the two new native
+UI checks pass. Release build with Swift warnings treated as errors, static
+analysis and deep strict signature verification pass. Xcode emits its standard
+App Intents metadata-skipped notice because the app has no AppIntents dependency;
+there are no Swift compiler warnings. Independent source review approved the
+preference binding and isolated fixture after the test assertions were corrected.
+Saved-profile persistence and main-window/draft-preserving navigation regressions
+also pass after the final control changes.

@@ -15,6 +15,53 @@ final class SpiceClientUITests: XCTestCase {
     }
 
     @MainActor
+    func testPortalPreferenceSegmentsKeepThreeExplicitChoices() throws {
+        let app = makeApp()
+        app.launch()
+        XCTAssertTrue(app.buttons["showPortalProfiles"].waitForExistence(timeout: 10))
+        app.buttons["showPortalProfiles"].click()
+        XCTAssertTrue(app.textFields["ravadaPortalNameField"].waitForExistence(timeout: 10))
+        let resize = app.radioGroups["Resize guest to window"]
+        XCTAssertTrue(resize.exists)
+        XCTAssertEqual(resize.radioButtons.count, 3)
+        for choice in ["On", "Off", "Use General setting"] {
+            let button = resize.radioButtons[choice]
+            XCTAssertTrue(button.isHittable)
+            button.click()
+            XCTAssertEqual((button.value as? NSNumber)?.intValue, 1)
+        }
+        XCTAssertEqual(app.windows.count, 1)
+    }
+
+    @MainActor
+    func testStandardWindowAccessibilityBaseline() throws {
+        var baselineFindings = 0
+        for reference in [true, false] {
+            let app = makeApp()
+            if reference { app.launchEnvironment["SPICE_UI_TEST_NATIVE_REFERENCE"] = "1" }
+            app.launch()
+            let window = app.windows[reference ? "nativeReferenceWindow" : "connectionsWindow"]
+            XCTAssertTrue(window.waitForExistence(timeout: 10))
+            app.activate()
+            window.hover()
+            // Diagnose platform-owned chrome separately from app content. Every
+            // finding is checked against the public standard-window button frame.
+            var nativeFindings = 0
+            try app.performAccessibilityAudit(for: [.parentChild]) { issue in
+                guard let element = issue.element else { return false }
+                let fullscreen = window.buttons.matching(identifier: "_XCUI:FullScreenWindow").firstMatch
+                guard fullscreen.exists, element.elementType == .group else { return false }
+                guard fullscreen.frame.insetBy(dx: -1, dy: -1).contains(element.frame) else { return false }
+                nativeFindings += 1
+                return true
+            }
+            if reference { baselineFindings = nativeFindings }
+            else { XCTAssertLessThanOrEqual(nativeFindings, baselineFindings) }
+            app.terminate()
+        }
+    }
+
+    @MainActor
     func testHelpContrastAndSearchNameInLightAppearance() throws {
         try auditHelp(appearance: "Light")
     }

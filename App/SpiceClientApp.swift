@@ -62,6 +62,9 @@ struct SpiceClientApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var openedFileAtLaunch = false
     private var helpShortcut: ClientHelpShortcut?
+    #if DEBUG
+    private var nativeReferenceWindow: NSWindow?
+    #endif
 
     func application(_ application: NSApplication, open urls: [URL]) {
         openedFileAtLaunch = true
@@ -76,6 +79,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             case "Light": NSApp.appearance = NSAppearance(named: .aqua)
             case "Dark": NSApp.appearance = NSAppearance(named: .darkAqua)
             default: break
+            }
+            if environment["SPICE_UI_TEST_NATIVE_REFERENCE"] == "1" {
+                let contentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+                contentView.setAccessibilityElement(true)
+                contentView.setAccessibilityRole(.group)
+                contentView.setAccessibilityLabel("Native Reference")
+                let window = NSWindow(
+                    contentRect: contentView.frame,
+                    styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                    backing: .buffered,
+                    defer: false
+                )
+                window.identifier = NSUserInterfaceItemIdentifier("nativeReferenceWindow")
+                window.title = "Native Reference"
+                window.toolbar = NSToolbar(identifier: "nativeReferenceToolbar")
+                window.toolbarStyle = .unifiedCompact
+                window.contentView = contentView
+                window.isReleasedWhenClosed = false
+                nativeReferenceWindow = window
+                window.center()
+                window.makeKeyAndOrderFront(nil)
+                NSApp.activate()
+                return
             }
         }
         #endif

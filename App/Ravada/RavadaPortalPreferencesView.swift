@@ -9,7 +9,8 @@ struct RavadaPortalPreferencesView: View {
         preference("Send ⌘ as Windows key", selection: $preferences.sendCommandKeyToGuest)
         preference("Share clipboard", selection: $preferences.shareClipboard)
         Text("Clipboard sharing lets the active VDI read text and images on your Mac clipboard.")
-            .font(.caption).foregroundStyle(.secondary)
+            .font(.callout).foregroundStyle(Color.primary)
+            .fixedSize(horizontal: false, vertical: true)
         preference("Play guest audio", selection: $preferences.playGuestAudio)
     }
 
@@ -19,5 +20,7 @@ struct RavadaPortalPreferencesView: View {
             Text("On").tag(Optional(true))
             Text("Off").tag(Optional(false))
         }
+        .pickerStyle(.segmented)
+        .accessibilityLabel(title)
     }
 }
