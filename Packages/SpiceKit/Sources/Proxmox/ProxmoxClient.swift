@@ -166,7 +166,13 @@ public final class ProxmoxClient: Sendable {
             default: continue
             }
             // GKeyFile escaping so the result goes through the normal, validating parser.
-            let escaped = text.replacingOccurrences(of: "\\", with: "\\\\")
+            // Proxmox may return an already escaped PEM CA.
+            // Normalize it before applying GKeyFile escaping.
+            let normalized = key == "ca"
+                ? text.replacingOccurrences(of: "\\r\\n", with: "\n")
+                    .replacingOccurrences(of: "\\n", with: "\n")
+                : text
+            let escaped = normalized.replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\r", with: "\\r")
             lines.append("\(key)=\(escaped)")
         }
