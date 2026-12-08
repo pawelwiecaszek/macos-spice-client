@@ -36,6 +36,30 @@ struct ProxmoxTests {
         #expect(!ProxmoxClient.isQMPTimeout("VM 118 not running"))
     }
 
+    #if canImport(Security)
+    @Test func escapedCANewlinesAreNormalized() {
+        let pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+
+        let escaped = pem.replacingOccurrences(of: "\n", with: "\\n")
+
+        #expect(ProxmoxClient.normalizeCA(escaped) == pem)
+    }
+
+    @Test func escapedCACRLFIsNormalized() {
+        let pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+
+        let escaped = pem.replacingOccurrences(of: "\n", with: "\\r\\n")
+
+        #expect(ProxmoxClient.normalizeCA(escaped) == pem)
+    }
+
+    @Test func normalCAPEMIsPreserved() {
+        let pem = "-----BEGIN CERTIFICATE-----\nYWJj\n-----END CERTIFICATE-----\n"
+
+        #expect(ProxmoxClient.normalizeCA(pem) == pem)
+    }
+    #endif
+
     @Test func fingerprintFormatting() {
         #expect(ProxmoxError.formatted("ab01cd") == "AB:01:CD")
     }
