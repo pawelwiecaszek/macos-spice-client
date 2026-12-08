@@ -169,14 +169,19 @@ public final class ProxmoxClient: Sendable {
             // Proxmox may return an already escaped PEM CA.
             // Normalize it before applying GKeyFile escaping.
             let normalized = key == "ca"
-                ? text.replacingOccurrences(of: "\\r\\n", with: "\n")
-                    .replacingOccurrences(of: "\\n", with: "\n")
+                ? Self.normalizeCA(text)
                 : text
             let escaped = normalized.replacingOccurrences(of: "\\", with: "\\\\")
                 .replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\r", with: "\\r")
             lines.append("\(key)=\(escaped)")
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    /// Proxmox JSON responses may contain GKeyFile-escaped PEM newlines.
+    static func normalizeCA(_ text: String) -> String {
+        text.replacingOccurrences(of: "\\r\\n", with: "\n")
+            .replacingOccurrences(of: "\\n", with: "\n")
     }
 
     // MARK: Transport
